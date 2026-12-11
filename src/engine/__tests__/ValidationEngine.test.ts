@@ -203,6 +203,29 @@ describe('ValidationEngine', () => {
       expect(result.errors[0].message).toContain('400');
     });
 
+    it('noemt bij een factuur excl. BTW het subtotaal excl. BTW, in Nederlandse notatie', () => {
+      const userEntry: JournalEntry[] = [
+        { account: VOORRAAD, debit: 450, credit: null },
+        { account: KAS, debit: null, credit: 450 },
+      ];
+      const correctAnswer: JournalEntry[] = [
+        { account: VOORRAAD, debit: 500, credit: null },
+        { account: KAS, debit: null, credit: 500 },
+      ];
+      const transaction = {
+        hasAmountMismatch: true,
+        displayAmount: 450,
+        actualAmount: 500,
+        vat: { rate: 9, basis: 'excl', excl: 500, btw: 45, incl: 545 },
+      } as GeneratedTransaction;
+
+      const result = validator.validate(userEntry, correctAnswer, transaction);
+      expect(result.errors[0].type).toBe('AMOUNT_MISMATCH');
+      expect(result.errors[0].message).toContain('excl. BTW');
+      expect(result.errors[0].message).toContain('450,00');
+      expect(result.errors[0].message).toContain('500,00');
+    });
+
     it('should not show mismatch error if amounts are correct', () => {
       const userEntry: JournalEntry[] = [
         { account: VOORRAAD, debit: 400, credit: null }, // Correct amount

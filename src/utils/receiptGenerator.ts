@@ -1,21 +1,155 @@
 import { format } from 'date-fns';
 import { formatCurrency } from './formatters';
+import { fromCents, toCents, type VatBreakdown } from './vat';
 
 /**
  * Receipt Generator Utility
- * Generates dynamic HTML receipts and invoices with actual transaction amounts
+ *
+ * Elke bijlage wordt in twee stappen gemaakt:
+ * 1. build…()    rekent de regels uit in hele centen (DocumentData);
+ * 2. generate…() zet die data om in HTML.
+ *
+ * Zo gelden voor elke bon dezelfde rekenregels, en kunnen de tests die regels
+ * controleren: aantal × prijs = regeltotaal, de regels tellen op tot het
+ * subtotaal, en subtotaal + BTW = totaal.
  */
 
-// Helper to format dates in Dutch format
-const formatDate = (date: Date, formatStr: string): string => {
-  return format(date, formatStr);
+export interface DocumentLine {
+  description: string;
+  detail?: string;
+  quantity: number;
+  unit?: string;
+  unitPrice: number;
+  total: number;
+}
+
+export interface DocumentData {
+  lines: DocumentLine[];
+  vat: VatBreakdown;
+  /** true: regelbedragen zijn incl. BTW (kassabon); false: excl. BTW (factuur) */
+  pricesIncludeVat: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const formatDate = (date: Date, formatStr: string): string => format(date, formatStr);
+
+const addDays = (date: Date, days: number): Date => {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
 };
 
-/**
- * Generate wholesale receipt (Pool A variant 1)
- * Kassabon groothandel - Cash purchase of inventory
- */
-export const generateWholesaleReceipt = (amount: number, date: Date): string => {
+/** Rond centen naar beneden af op een veelvoud van `step` centen. */
+const floorTo = (cents: number, step: number): number => Math.floor(cents / step) * step;
+
+/** Een regel waarvan het totaal per definitie aantal × prijs is. */
+const line = (
+  description: string,
+  quantity: number,
+  unitPriceCents: number,
+  extra: { detail?: string; unit?: string } = {}
+): DocumentLine => ({
+  description,
+  quantity,
+  unitPrice: fromCents(unitPriceCents),
+  total: fromCents(Math.round(quantity * unitPriceCents)),
+  ...extra,
+});
+
+const formatQuantity = (line: DocumentLine): string =>
+  `${line.quantity.toLocaleString('nl-NL')}${line.unit ? ` ${line.unit}` : ''}`;
+
+const cell = 'padding: 10px; border: 1px solid #ddd;';
+
+/** Factuurregels met kolommen Omschrijving | Aantal | Prijs | Totaal. */
+const renderLineRows = (lines: DocumentLine[]): string =>
+  lines
+    .map(
+      (l, i) => `
+          <tr${i % 2 === 1 ? ' style="background: #fafafa;"' : ''}>
+            <td style="${cell}"><strong>${l.description}</strong>${
+              l.detail ? `<br/><span style="font-size: 11px; color: #666;">${l.detail}</span>` : ''
+            }</td>
+            <td style="${cell} text-align: center; vertical-align: top;">${formatQuantity(l)}</td>
+            <td style="${cell} text-align: right; vertical-align: top;">${formatCurrency(l.unitPrice)}</td>
+            <td style="${cell} text-align: right; vertical-align: top;">${formatCurrency(l.total)}</td>
+          </tr>`
+    )
+    .join('');
+
+/** Subtotaal, BTW en totaal onder een factuurtabel met vier kolommen. */
+const renderVatRows = (vat: VatBreakdown, totalLabel: string, accent: string, tint: string) => `
+          <tr style="background: #f9f9f9;">
+            <td style="padding: 12px; border: 1px solid #ddd;" colspan="3"><strong>Subtotaal excl. BTW</strong></td>
+            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;"><strong>${formatCurrency(vat.excl)}</strong></td>
+          </tr>
+          <tr>
+            <td style="padding: 12px; border: 1px solid #ddd;" colspan="3">BTW ${vat.rate}% over ${formatCurrency(vat.excl)}</td>
+            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;">${formatCurrency(vat.btw)}</td>
+          </tr>
+          <tr style="background: ${tint}; font-weight: bold; font-size: 15px;">
+            <td style="padding: 15px; border: 2px solid ${accent};" colspan="3">${totalLabel}</td>
+            <td style="text-align: right; padding: 15px; border: 2px solid ${accent};">${formatCurrency(vat.incl)}</td>
+          </tr>`;
+
+const renderTableHead = (accent: string) => `
+        <thead>
+          <tr style="background: #f5f5f5; border-bottom: 2px solid ${accent};">
+            <th style="text-align: left; padding: 12px; border: 1px solid #ddd;">Omschrijving</th>
+            <th style="text-align: center; padding: 12px; border: 1px solid #ddd; width: 80px;">Aantal</th>
+            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Prijs</th>
+            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Totaal</th>
+          </tr>
+        </thead>`;
+
+/** Betalingsregeling bij een deelbetaling: totaal, contant betaald, restant. */
+const renderPaymentSplit = (
+  vat: VatBreakdown,
+  partial: number,
+  labels: { title: string; total: string; paid: string; rest: string }
+) => `
+        <h3 style="margin: 0 0 10px 0; font-size: 14px; color: #f57c00;">${labels.title}</h3>
+        <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 5px 0;">${labels.total}</td>
+            <td style="text-align: right; padding: 5px 0;"><strong>${formatCurrency(vat.incl)}</strong></td>
+          </tr>
+          <tr style="background: #e8f5e9;">
+            <td style="padding: 8px; border: 1px solid #4CAF50;">✓ ${labels.paid}</td>
+            <td style="text-align: right; padding: 8px; border: 1px solid #4CAF50; font-weight: bold; color: #2e7d32;">${formatCurrency(partial)}</td>
+          </tr>
+          <tr style="background: #ffebee;">
+            <td style="padding: 8px; border: 1px solid #f44336;">${labels.rest}</td>
+            <td style="text-align: right; padding: 8px; border: 1px solid #f44336; font-weight: bold; color: #c62828;">${formatCurrency(fromCents(toCents(vat.incl) - toCents(partial)))}</td>
+          </tr>
+        </table>`;
+
+// ---------------------------------------------------------------------------
+// Pool A1: kassabon groothandel (contant, bedragen incl. 9% BTW)
+// ---------------------------------------------------------------------------
+
+export const buildWholesaleReceipt = (vat: VatBreakdown): DocumentData => {
+  const totalCents = toCents(vat.incl);
+  const vegetables = Math.round(totalCents * 0.6);
+  const herbs = Math.round(totalCents * 0.25);
+  const oil = totalCents - vegetables - herbs;
+
+  return {
+    vat,
+    pricesIncludeVat: true,
+    lines: [
+      line('Verse groenten mix', 1, vegetables),
+      line('Kruiden en specerijen', 1, herbs),
+      line('Olijfolie en azijn', 1, oil),
+    ],
+  };
+};
+
+export const generateWholesaleReceipt = (vat: VatBreakdown, date: Date): string => {
+  const doc = buildWholesaleReceipt(vat);
   const receiptNumber = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
 
   return `
@@ -40,19 +174,15 @@ export const generateWholesaleReceipt = (amount: number, date: Date): string => 
               <th style="text-align: right; padding: 5px 0;">Bedrag</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody>${doc.lines
+            .map(
+              (l) => `
             <tr>
-              <td style="padding: 8px 0;">Verse groenten mix</td>
-              <td style="text-align: right; padding: 8px 0;">${formatCurrency(amount * 0.6)}</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px 0;">Kruiden en specerijen</td>
-              <td style="text-align: right; padding: 8px 0;">${formatCurrency(amount * 0.25)}</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px 0;">Olijfolie en azijn</td>
-              <td style="text-align: right; padding: 8px 0;">${formatCurrency(amount * 0.15)}</td>
-            </tr>
+              <td style="padding: 8px 0;">${l.description}</td>
+              <td style="text-align: right; padding: 8px 0;">${formatCurrency(l.total)}</td>
+            </tr>`
+            )
+            .join('')}
           </tbody>
         </table>
       </div>
@@ -60,13 +190,28 @@ export const generateWholesaleReceipt = (amount: number, date: Date): string => 
       <div style="margin-top: 15px; padding-top: 15px; border-top: 2px solid #333;">
         <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: bold; padding: 5px 0;">
           <span>TOTAAL</span>
-          <span>${formatCurrency(amount)}</span>
-        </div>
-        <div style="display: flex; justify-content: space-between; font-size: 13px; color: #666; padding: 5px 0;">
-          <span>Waarvan 9% BTW</span>
-          <span>${formatCurrency(amount * 0.09)}</span>
+          <span>${formatCurrency(vat.incl)}</span>
         </div>
       </div>
+
+      <table style="width: 100%; font-size: 12px; color: #666; border-collapse: collapse; margin-top: 10px;">
+        <thead>
+          <tr style="border-bottom: 1px solid #ccc;">
+            <th style="text-align: left; padding: 4px 0;">BTW</th>
+            <th style="text-align: right; padding: 4px 0;">Excl. BTW</th>
+            <th style="text-align: right; padding: 4px 0;">BTW</th>
+            <th style="text-align: right; padding: 4px 0;">Incl. BTW</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding: 4px 0;">${vat.rate}%</td>
+            <td style="text-align: right; padding: 4px 0;">${formatCurrency(vat.excl)}</td>
+            <td style="text-align: right; padding: 4px 0;">${formatCurrency(vat.btw)}</td>
+            <td style="text-align: right; padding: 4px 0;">${formatCurrency(vat.incl)}</td>
+          </tr>
+        </tbody>
+      </table>
 
       <div style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed #999;">
         <p style="text-align: center; font-size: 12px; color: #666; margin: 5px 0;">Contante betaling</p>
@@ -77,14 +222,26 @@ export const generateWholesaleReceipt = (amount: number, date: Date): string => 
   `;
 };
 
-/**
- * Generate supplier invoice (Pool A variant 2)
- * Factuur leverancier - Bank payment for inventory
- */
-export const generateSupplierInvoice = (amount: number, date: Date): string => {
-  const invoiceNumber = `2024-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
-  const paymentDue = new Date(date);
-  paymentDue.setDate(paymentDue.getDate() + 30);
+// ---------------------------------------------------------------------------
+// Pool A2: inkoopfactuur leverancier (op rekening, offerte excl. 9% BTW)
+// ---------------------------------------------------------------------------
+
+export const buildSupplierInvoice = (vat: VatBreakdown): DocumentData => ({
+  vat,
+  pricesIncludeVat: false,
+  lines: [
+    line('Biologische groenten en fruit', 1, toCents(vat.excl), {
+      detail: 'Weeklevering verse producten',
+    }),
+  ],
+});
+
+export const generateSupplierInvoice = (vat: VatBreakdown, date: Date): string => {
+  const doc = buildSupplierInvoice(vat);
+  const invoiceNumber = `${formatDate(date, 'yyyy')}-${Math.floor(Math.random() * 1000)
+    .toString()
+    .padStart(3, '0')}`;
+  const paymentDue = addDays(date, 30);
 
   return `
     <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
@@ -116,38 +273,17 @@ export const generateSupplierInvoice = (amount: number, date: Date): string => {
       </div>
 
       <div style="margin-bottom: 25px;">
-        <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold;">Debiteur:</p>
+        <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold;">Factuur aan:</p>
         <p style="margin: 3px 0; font-size: 13px;">FreshBites Food Truck</p>
         <p style="margin: 3px 0; font-size: 13px;">t.a.v. Fatima Ahmed</p>
         <p style="margin: 3px 0; font-size: 13px;">Foodtrucklaan 1, Amsterdam</p>
       </div>
 
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
-        <thead>
-          <tr style="background: #f5f5f5; border-bottom: 2px solid #2196F3;">
-            <th style="text-align: left; padding: 12px; border: 1px solid #ddd;">Omschrijving</th>
-            <th style="text-align: center; padding: 12px; border: 1px solid #ddd; width: 80px;">Aantal</th>
-            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Bedrag</th>
-          </tr>
-        </thead>
+        ${renderTableHead('#2196F3')}
         <tbody>
-          <tr>
-            <td style="padding: 12px; border: 1px solid #ddd;">Biologische groenten en fruit<br/><span style="font-size: 11px; color: #666;">Weeklevering verse producten</span></td>
-            <td style="text-align: center; padding: 12px; border: 1px solid #ddd;">1</td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;">${formatCurrency(amount / 1.09)}</td>
-          </tr>
-          <tr style="background: #f9f9f9;">
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="2"><strong>Subtotaal</strong></td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;"><strong>${formatCurrency(amount / 1.09)}</strong></td>
-          </tr>
-          <tr>
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="2">BTW 9%</td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;">${formatCurrency(amount * 0.09)}</td>
-          </tr>
-          <tr style="background: #e3f2fd; font-weight: bold; font-size: 15px;">
-            <td style="padding: 15px; border: 2px solid #2196F3;" colspan="2">TOTAAL</td>
-            <td style="text-align: right; padding: 15px; border: 2px solid #2196F3;">${formatCurrency(amount)}</td>
-          </tr>
+          ${renderLineRows(doc.lines)}
+          ${renderVatRows(vat, 'TOTAAL', '#2196F3', '#e3f2fd')}
         </tbody>
       </table>
 
@@ -165,37 +301,73 @@ export const generateSupplierInvoice = (amount: number, date: Date): string => {
   `;
 };
 
-/**
- * Generate catering invoice (Pool B)
- * Factuur advocatenkantoor - Catering revenue
- */
-export const generateCateringInvoice = (amount: number, date: Date): string => {
-  const orderNumber = `FB-${formatDate(date, 'yyyyMMdd')}-${Math.floor(Math.random() * 100)}`;
+// ---------------------------------------------------------------------------
+// Pool B1: verkoopfactuur FreshBites aan advocatenkantoor (excl. 9% BTW)
+// ---------------------------------------------------------------------------
+
+const CATERING_GUESTS = 12;
+
+export const buildCateringInvoice = (vat: VatBreakdown): DocumentData => {
+  const exclCents = toCents(vat.excl);
+
+  // ±90% van het bedrag gaat naar eten en drinken; prijzen per persoon op
+  // 50 cent naar beneden afgerond. Bezorging en opbouw vangt het verschil op,
+  // zodat de regels altijd precies optellen tot het subtotaal.
+  const foodBudget = exclCents * 0.9;
+  const perPerson = (share: number) => floorTo((foodBudget * share) / CATERING_GUESTS, 50);
+
+  const sandwiches = line('Luxe broodjes arrangement', CATERING_GUESTS, perPerson(0.5), {
+    detail: 'Met diverse belegsoorten',
+  });
+  const salads = line('Verse saladebowls', CATERING_GUESTS, perPerson(0.35), {
+    detail: 'Met diverse dressings',
+  });
+  const drinks = line('Koffie en thee service', CATERING_GUESTS, perPerson(0.15), {
+    detail: 'Inclusief melk en suiker',
+  });
+  const foodCents = [sandwiches, salads, drinks].reduce((sum, l) => sum + toCents(l.total), 0);
+  const delivery = line('Bezorging en opbouw', 1, exclCents - foodCents, {
+    detail: 'Herengracht 456, Amsterdam',
+  });
+
+  return { vat, pricesIncludeVat: false, lines: [sandwiches, salads, drinks, delivery] };
+};
+
+export const generateCateringInvoice = (vat: VatBreakdown, date: Date): string => {
+  const doc = buildCateringInvoice(vat);
+  const invoiceNumber = `FB-${formatDate(date, 'yyyyMMdd')}-${Math.floor(Math.random() * 100)
+    .toString()
+    .padStart(2, '0')}`;
+  const paymentDue = addDays(date, 14);
 
   return `
     <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
       <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
-          <h1 style="margin: 0; font-size: 28px; color: #FF6B35;">De Witte & Partners</h1>
-          <p style="margin: 5px 0; font-size: 14px; color: #666;">Advocatenkantoor</p>
+          <h1 style="margin: 0; font-size: 28px; color: #FF6B35;">FreshBites</h1>
+          <p style="margin: 5px 0; font-size: 14px; color: #666;">Food Truck &amp; Catering</p>
         </div>
         <div style="text-align: right;">
-          <p style="margin: 2px 0; font-size: 12px;">Herengracht 456</p>
-          <p style="margin: 2px 0; font-size: 12px;">1017 CA Amsterdam</p>
-          <p style="margin: 2px 0; font-size: 12px;">Tel: 020-9876543</p>
+          <p style="margin: 2px 0; font-size: 12px;">Foodtrucklaan 1</p>
+          <p style="margin: 2px 0; font-size: 12px;">1234 AB Amsterdam</p>
+          <p style="margin: 2px 0; font-size: 12px;">KvK: 76543210</p>
+          <p style="margin: 2px 0; font-size: 12px;">BTW: NL765432109B01</p>
         </div>
       </div>
 
       <div style="background: #fff5f0; padding: 15px; margin-bottom: 25px; border-left: 4px solid #FF6B35;">
-        <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #333;">BESTELBON</h2>
+        <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #333;">FACTUUR</h2>
         <div style="display: flex; justify-content: space-between;">
           <div>
-            <p style="margin: 3px 0; font-size: 13px;"><strong>Bestelnr:</strong> ${orderNumber}</p>
-            <p style="margin: 3px 0; font-size: 13px;"><strong>Datum:</strong> ${formatDate(date, 'dd-MM-yyyy HH:mm')}</p>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurnr:</strong> ${invoiceNumber}</p>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurdatum:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Vervaldatum:</strong> ${formatDate(paymentDue, 'dd-MM-yyyy')}</p>
           </div>
           <div>
-            <p style="margin: 3px 0; font-size: 13px;"><strong>Leverancier:</strong> FreshBites</p>
-            <p style="margin: 3px 0; font-size: 13px;"><strong>Contact:</strong> Fatima Ahmed</p>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Factuur aan:</strong></p>
+            <p style="margin: 3px 0; font-size: 13px;">De Witte &amp; Partners Advocaten</p>
+            <p style="margin: 3px 0; font-size: 13px;">t.a.v. de administratie</p>
+            <p style="margin: 3px 0; font-size: 13px;">Herengracht 456, 1017 CA Amsterdam</p>
           </div>
         </div>
       </div>
@@ -204,72 +376,53 @@ export const generateCateringInvoice = (amount: number, date: Date): string => {
         <p style="margin: 0 0 10px 0; font-size: 14px; font-weight: bold; color: #FF6B35;">Lunchcatering voor vergadering</p>
         <p style="margin: 3px 0; font-size: 13px; color: #666;">Datum levering: ${formatDate(date, 'dd-MM-yyyy')}</p>
         <p style="margin: 3px 0; font-size: 13px; color: #666;">Tijd: 12:00 - 14:00 uur</p>
-        <p style="margin: 3px 0; font-size: 13px; color: #666;">Aantal personen: 12</p>
+        <p style="margin: 3px 0; font-size: 13px; color: #666;">Aantal personen: ${CATERING_GUESTS}</p>
       </div>
 
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
-        <thead>
-          <tr style="background: #f5f5f5; border-bottom: 2px solid #FF6B35;">
-            <th style="text-align: left; padding: 12px; border: 1px solid #ddd;">Omschrijving</th>
-            <th style="text-align: center; padding: 12px; border: 1px solid #ddd; width: 80px;">Aantal</th>
-            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Prijs</th>
-            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Totaal</th>
-          </tr>
-        </thead>
+        ${renderTableHead('#FF6B35')}
         <tbody>
-          <tr>
-            <td style="padding: 10px; border: 1px solid #ddd;">Luxe broodjes arrangement<br/><span style="font-size: 11px; color: #666;">Met diverse belegsoorten</span></td>
-            <td style="text-align: center; padding: 10px; border: 1px solid #ddd;">12</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd;">${formatCurrency(amount * 0.5 / 12)}</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd;">${formatCurrency(amount * 0.5)}</td>
-          </tr>
-          <tr style="background: #fafafa;">
-            <td style="padding: 10px; border: 1px solid #ddd;">Verse saladebowls<br/><span style="font-size: 11px; color: #666;">Met diverse dressings</span></td>
-            <td style="text-align: center; padding: 10px; border: 1px solid #ddd;">12</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd;">${formatCurrency(amount * 0.35 / 12)}</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd;">${formatCurrency(amount * 0.35)}</td>
-          </tr>
-          <tr>
-            <td style="padding: 10px; border: 1px solid #ddd;">Koffie en thee service<br/><span style="font-size: 11px; color: #666;">Inclusief melk en suiker</span></td>
-            <td style="text-align: center; padding: 10px; border: 1px solid #ddd;">12</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd;">${formatCurrency(amount * 0.15 / 12)}</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd;">${formatCurrency(amount * 0.15)}</td>
-          </tr>
-          <tr style="background: #f9f9f9;">
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="3"><strong>Subtotaal</strong></td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;"><strong>${formatCurrency(amount / 1.09)}</strong></td>
-          </tr>
-          <tr>
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="3">BTW 9%</td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;">${formatCurrency(amount * 0.09)}</td>
-          </tr>
-          <tr style="background: #fff5f0; font-weight: bold; font-size: 15px;">
-            <td style="padding: 15px; border: 2px solid #FF6B35;" colspan="3">TE BETALEN</td>
-            <td style="text-align: right; padding: 15px; border: 2px solid #FF6B35;">${formatCurrency(amount)}</td>
-          </tr>
+          ${renderLineRows(doc.lines)}
+          ${renderVatRows(vat, 'TE BETALEN', '#FF6B35', '#fff5f0')}
         </tbody>
       </table>
 
       <div style="background: #e8f5e9; padding: 15px; border-left: 4px solid #4CAF50; margin-bottom: 20px;">
-        <p style="margin: 0 0 5px 0; font-size: 13px;"><strong>✓ Bestelling geaccepteerd</strong></p>
-        <p style="margin: 0; font-size: 12px; color: #666;">Levering conform afspraak. Factuur volgt na levering.</p>
+        <p style="margin: 0 0 5px 0; font-size: 13px;"><strong>Betaling binnen 14 dagen</strong></p>
+        <p style="margin: 0; font-size: 12px; color: #666;">Graag ${formatCurrency(vat.incl)} uiterlijk ${formatDate(paymentDue, 'dd-MM-yyyy')} overmaken naar IBAN NL34 INGB 0006 5432 10 t.n.v. FreshBites, o.v.v. ${invoiceNumber}.</p>
       </div>
 
       <div style="text-align: center; padding-top: 20px; border-top: 1px solid #ddd;">
-        <p style="margin: 3px 0; font-size: 11px; color: #999;">Handtekening voor akkoord: ___________________________</p>
-        <p style="margin: 10px 0 3px 0; font-size: 11px; color: #999;">De Witte & Partners Advocaten | KvK 11223344</p>
+        <p style="margin: 3px 0; font-size: 11px; color: #999;">FreshBites Food Truck | Foodtrucklaan 1, Amsterdam | KvK 76543210 | BTW NL765432109B01</p>
       </div>
     </div>
   `;
 };
 
-/**
- * Generate equipment invoice with split payment (Pool D variant 1)
- * Factuur keukengigant - Equipment purchase with partial payment
- */
-export const generateEquipmentInvoice = (amount: number, partial: number, date: Date): string => {
-  const invoiceNumber = `KG-${formatDate(date, 'yyyy')}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
-  const remaining = amount - partial;
+// ---------------------------------------------------------------------------
+// Pool D1: factuur KeukenGigant, friteuse met aanbetaling (incl. 21% BTW)
+// ---------------------------------------------------------------------------
+
+export const buildEquipmentInvoice = (vat: VatBreakdown): DocumentData => ({
+  vat,
+  pricesIncludeVat: false,
+  lines: [
+    line('Professionele friteuse FR-2000', 1, toCents(vat.excl), {
+      detail:
+        '• Dubbele bak, 2 × 8 liter<br/>• Energieklasse A++<br/>• Artikelnr: FR2000-PRO<br/>• Inclusief installatie en instructie',
+    }),
+  ],
+});
+
+export const generateEquipmentInvoice = (
+  vat: VatBreakdown,
+  partial: number,
+  date: Date
+): string => {
+  const doc = buildEquipmentInvoice(vat);
+  const invoiceNumber = `KG-${formatDate(date, 'yyyy')}-${Math.floor(Math.random() * 10000)
+    .toString()
+    .padStart(4, '0')}`;
 
   return `
     <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
@@ -292,7 +445,7 @@ export const generateEquipmentInvoice = (amount: number, partial: number, date: 
           <div>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurnr:</strong> ${invoiceNumber}</p>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Datum:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
-            <p style="margin: 3px 0; font-size: 13px;"><strong>Klantnr:</strong> FB-2024-001</p>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Klantnr:</strong> FB-001</p>
           </div>
           <div>
             <p style="margin: 3px 0; font-size: 13px;"><strong>KvK:</strong> 55667788</p>
@@ -303,63 +456,27 @@ export const generateEquipmentInvoice = (amount: number, partial: number, date: 
 
       <div style="margin-bottom: 25px;">
         <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold;">Klant:</p>
-        <p style="margin: 3px 0; font-size: 13px;">FreshBites Food Truck B.V.</p>
+        <p style="margin: 3px 0; font-size: 13px;">FreshBites Food Truck</p>
         <p style="margin: 3px 0; font-size: 13px;">Fatima Ahmed</p>
         <p style="margin: 3px 0; font-size: 13px;">Foodtrucklaan 1</p>
         <p style="margin: 3px 0; font-size: 13px;">1234 AB Amsterdam</p>
       </div>
 
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
-        <thead>
-          <tr style="background: #f5f5f5; border-bottom: 2px solid #e91e63;">
-            <th style="text-align: left; padding: 12px; border: 1px solid #ddd;">Omschrijving</th>
-            <th style="text-align: center; padding: 12px; border: 1px solid #ddd; width: 80px;">Aantal</th>
-            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 120px;">Bedrag</th>
-          </tr>
-        </thead>
+        ${renderTableHead('#e91e63')}
         <tbody>
-          <tr>
-            <td style="padding: 12px; border: 1px solid #ddd;">
-              <strong>Professionele Combi-Oven GC2000</strong><br/>
-              <span style="font-size: 11px; color: #666;">• 10 kookprogramma's</span><br/>
-              <span style="font-size: 11px; color: #666;">• Energieklasse A++</span><br/>
-              <span style="font-size: 11px; color: #666;">• Artikelnr: GC2000-PRO</span><br/>
-              <span style="font-size: 11px; color: #666;">• Inclusief installatie en instructie</span>
-            </td>
-            <td style="text-align: center; padding: 12px; border: 1px solid #ddd; vertical-align: top;">1</td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd; vertical-align: top;">${formatCurrency(amount / 1.21)}</td>
-          </tr>
-          <tr style="background: #f9f9f9;">
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="2"><strong>Subtotaal</strong></td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;"><strong>${formatCurrency(amount / 1.21)}</strong></td>
-          </tr>
-          <tr>
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="2">BTW 21%</td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;">${formatCurrency(amount * 0.21)}</td>
-          </tr>
-          <tr style="background: #fce4ec; font-weight: bold; font-size: 15px;">
-            <td style="padding: 15px; border: 2px solid #e91e63;" colspan="2">TOTAAL FACTUURBEDRAG</td>
-            <td style="text-align: right; padding: 15px; border: 2px solid #e91e63;">${formatCurrency(amount)}</td>
-          </tr>
+          ${renderLineRows(doc.lines)}
+          ${renderVatRows(vat, 'TOTAAL FACTUURBEDRAG', '#e91e63', '#fce4ec')}
         </tbody>
       </table>
 
       <div style="background: #fff9c4; padding: 15px; border-left: 4px solid #fbc02d; margin-bottom: 20px;">
-        <h3 style="margin: 0 0 10px 0; font-size: 14px; color: #f57c00;">⚠️ Betalingsregeling</h3>
-        <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
-          <tr>
-            <td style="padding: 5px 0;">Totaal factuurbedrag:</td>
-            <td style="text-align: right; padding: 5px 0;"><strong>${formatCurrency(amount)}</strong></td>
-          </tr>
-          <tr style="background: #e8f5e9;">
-            <td style="padding: 8px; border: 1px solid #4CAF50;">✓ Aanbetaling (contant bij levering):</td>
-            <td style="text-align: right; padding: 8px; border: 1px solid #4CAF50; font-weight: bold; color: #2e7d32;">${formatCurrency(partial)}</td>
-          </tr>
-          <tr style="background: #ffebee;">
-            <td style="padding: 8px; border: 1px solid #f44336;">Restbedrag (binnen 14 dagen):</td>
-            <td style="text-align: right; padding: 8px; border: 1px solid #f44336; font-weight: bold; color: #c62828;">${formatCurrency(remaining)}</td>
-          </tr>
-        </table>
+        ${renderPaymentSplit(vat, partial, {
+          title: '⚠️ Betalingsregeling',
+          total: 'Totaal factuurbedrag:',
+          paid: 'Aanbetaling (contant bij aankoop):',
+          rest: 'Restbedrag (binnen 30 dagen):',
+        })}
         <p style="margin: 10px 0 0 0; font-size: 12px;"><strong>Bankgegevens restbedrag:</strong></p>
         <p style="margin: 3px 0; font-size: 12px;">IBAN: NL98 INGB 0987 6543 21</p>
         <p style="margin: 3px 0; font-size: 12px;">t.n.v. KeukenGigant B.V.</p>
@@ -368,7 +485,7 @@ export const generateEquipmentInvoice = (amount: number, partial: number, date: 
 
       <div style="background: #e3f2fd; padding: 12px; border-left: 4px solid #2196F3; margin-bottom: 20px;">
         <p style="margin: 0; font-size: 12px;"><strong>📋 Garantie:</strong> 2 jaar volledige fabrieksgarantie</p>
-        <p style="margin: 5px 0 0 0; font-size: 12px;"><strong>🚚 Levering:</strong> Gepland voor ${formatDate(date, 'dd-MM-yyyy')}</p>
+        <p style="margin: 5px 0 0 0; font-size: 12px;"><strong>🚚 Geleverd:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
       </div>
 
       <div style="text-align: center; padding-top: 20px; border-top: 1px solid #ddd;">
@@ -379,20 +496,61 @@ export const generateEquipmentInvoice = (amount: number, partial: number, date: 
   `;
 };
 
-/**
- * Generate repair invoice with split payment (Pool D variant 2)
- * Factuur reparatie - Equipment repair with partial payment
- */
-export const generateRepairInvoice = (amount: number, partial: number, date: Date): string => {
-  const invoiceNumber = `REP-${formatDate(date, 'yyyyMM')}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
-  const remaining = amount - partial;
+// ---------------------------------------------------------------------------
+// Pool D2: reparatiefactuur koeling met deelbetaling (incl. 21% BTW)
+// ---------------------------------------------------------------------------
+
+const CALLOUT_CENTS = 3500; // voorrijkosten spoedservice
+const HOURLY_RATE_CENTS = 6500; // uurtarief monteur incl. spoedtoeslag
+
+export const buildRepairInvoice = (vat: VatBreakdown): DocumentData => {
+  const exclCents = toCents(vat.excl);
+
+  // Uren in halve uren, ongeveer 45% van het bedrag; minimaal 1 uur
+  const hours = Math.max(1, Math.floor((exclCents * 0.45) / HOURLY_RATE_CENTS / 0.5) * 0.5);
+  const callout = line('Voorrijkosten spoedservice', 1, CALLOUT_CENTS, {
+    detail: 'Binnen 4 uur ter plaatse',
+  });
+  const labour = line('Arbeidsloon monteur', hours, HOURLY_RATE_CENTS, {
+    unit: 'uur',
+    detail: 'Diagnose + reparatie, incl. spoedtoeslag',
+  });
+
+  // De rest gaat naar onderdelen; kleine onderdelen vangt het verschil op
+  const partsCents = exclCents - toCents(callout.total) - toCents(labour.total);
+  const thermostat = line('Compressor thermostaat', 1, floorTo(partsCents * 0.6, 100), {
+    detail: 'Artikelnr: COMP-TH-500',
+  });
+  const coolant = line('Koelmiddel R134a', 0.5, floorTo((partsCents * 0.25) / 0.5, 100), {
+    unit: 'kg',
+    detail: 'Bijvullen systeem',
+  });
+  const smallParts = line(
+    'Kleine onderdelen',
+    1,
+    partsCents - toCents(thermostat.total) - toCents(coolant.total),
+    { detail: 'Kabels, bevestigingsmateriaal' }
+  );
+
+  return {
+    vat,
+    pricesIncludeVat: false,
+    lines: [callout, labour, thermostat, coolant, smallParts],
+  };
+};
+
+export const generateRepairInvoice = (vat: VatBreakdown, partial: number, date: Date): string => {
+  const doc = buildRepairInvoice(vat);
+  const invoiceNumber = `REP-${formatDate(date, 'yyyyMM')}-${Math.floor(Math.random() * 1000)
+    .toString()
+    .padStart(3, '0')}`;
 
   return `
     <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
       <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #ff9800;">TechFix Service</h1>
-          <p style="margin: 5px 0; font-size: 14px; color: #666;">Spoedrepar aties & Onderhoud</p>
+          <p style="margin: 5px 0; font-size: 14px; color: #666;">Spoedreparaties &amp; Onderhoud</p>
         </div>
         <div style="text-align: right;">
           <p style="margin: 2px 0; font-size: 12px;">Reparatieweg 23</p>
@@ -431,83 +589,20 @@ export const generateRepairInvoice = (amount: number, partial: number, date: Dat
       </div>
 
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
-        <thead>
-          <tr style="background: #f5f5f5; border-bottom: 2px solid #ff9800;">
-            <th style="text-align: left; padding: 12px; border: 1px solid #ddd;">Omschrijving</th>
-            <th style="text-align: center; padding: 12px; border: 1px solid #ddd; width: 80px;">Aantal</th>
-            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Prijs</th>
-            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Totaal</th>
-          </tr>
-        </thead>
+        ${renderTableHead('#ff9800')}
         <tbody>
-          <tr>
-            <td style="padding: 10px; border: 1px solid #ddd;">
-              <strong>Arbeidsloon monteur</strong><br/>
-              <span style="font-size: 11px; color: #666;">Diagnose + reparatie (2,5 uur)</span><br/>
-              <span style="font-size: 11px; color: #666;">Incl. spoedtoeslag</span>
-            </td>
-            <td style="text-align: center; padding: 10px; border: 1px solid #ddd; vertical-align: top;">2.5</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd; vertical-align: top;">${formatCurrency(amount * 0.40 / 2.5)}</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd; vertical-align: top;">${formatCurrency(amount * 0.40)}</td>
-          </tr>
-          <tr style="background: #fafafa;">
-            <td style="padding: 10px; border: 1px solid #ddd;">
-              <strong>Compressor thermostaat</strong><br/>
-              <span style="font-size: 11px; color: #666;">Artikelnr: COMP-TH-500</span>
-            </td>
-            <td style="text-align: center; padding: 10px; border: 1px solid #ddd; vertical-align: top;">1</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd; vertical-align: top;">${formatCurrency(amount * 0.35)}</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd; vertical-align: top;">${formatCurrency(amount * 0.35)}</td>
-          </tr>
-          <tr>
-            <td style="padding: 10px; border: 1px solid #ddd;">
-              <strong>Koelmiddel R134a</strong><br/>
-              <span style="font-size: 11px; color: #666;">Bijvullen systeem (0.5 kg)</span>
-            </td>
-            <td style="text-align: center; padding: 10px; border: 1px solid #ddd; vertical-align: top;">0.5</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd; vertical-align: top;">${formatCurrency(amount * 0.15 / 0.5)}</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd; vertical-align: top;">${formatCurrency(amount * 0.15)}</td>
-          </tr>
-          <tr style="background: #fafafa;">
-            <td style="padding: 10px; border: 1px solid #ddd;">
-              <strong>Kleine onderdelen</strong><br/>
-              <span style="font-size: 11px; color: #666;">Kabels, bevestigingsmateriaal</span>
-            </td>
-            <td style="text-align: center; padding: 10px; border: 1px solid #ddd; vertical-align: top;">-</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd; vertical-align: top;">-</td>
-            <td style="text-align: right; padding: 10px; border: 1px solid #ddd; vertical-align: top;">${formatCurrency(amount * 0.10)}</td>
-          </tr>
-          <tr style="background: #f9f9f9;">
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="3"><strong>Subtotaal</strong></td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;"><strong>${formatCurrency(amount / 1.21)}</strong></td>
-          </tr>
-          <tr>
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="3">BTW 21%</td>
-            <td style="text-align: right; padding: 12px; border: 1px solid #ddd;">${formatCurrency(amount * 0.21)}</td>
-          </tr>
-          <tr style="background: #fff3e0; font-weight: bold; font-size: 15px;">
-            <td style="padding: 15px; border: 2px solid #ff9800;" colspan="3">TOTAAL FACTUURBEDRAG</td>
-            <td style="text-align: right; padding: 15px; border: 2px solid #ff9800;">${formatCurrency(amount)}</td>
-          </tr>
+          ${renderLineRows(doc.lines)}
+          ${renderVatRows(vat, 'TOTAAL FACTUURBEDRAG', '#ff9800', '#fff3e0')}
         </tbody>
       </table>
 
       <div style="background: #fff9c4; padding: 15px; border-left: 4px solid #fbc02d; margin-bottom: 20px;">
-        <h3 style="margin: 0 0 10px 0; font-size: 14px; color: #f57c00;">💳 Betalingsafspraak</h3>
-        <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
-          <tr>
-            <td style="padding: 5px 0;">Totaal reparatiekosten:</td>
-            <td style="text-align: right; padding: 5px 0;"><strong>${formatCurrency(amount)}</strong></td>
-          </tr>
-          <tr style="background: #e8f5e9;">
-            <td style="padding: 8px; border: 1px solid #4CAF50;">✓ Contant betaald bij afronding:</td>
-            <td style="text-align: right; padding: 8px; border: 1px solid #4CAF50; font-weight: bold; color: #2e7d32;">${formatCurrency(partial)}</td>
-          </tr>
-          <tr style="background: #ffebee;">
-            <td style="padding: 8px; border: 1px solid #f44336;">Restbedrag (binnen 7 dagen):</td>
-            <td style="text-align: right; padding: 8px; border: 1px solid #f44336; font-weight: bold; color: #c62828;">${formatCurrency(remaining)}</td>
-          </tr>
-        </table>
+        ${renderPaymentSplit(vat, partial, {
+          title: '💳 Betalingsafspraak',
+          total: 'Totaal reparatiekosten:',
+          paid: 'Contant betaald bij afronding:',
+          rest: 'Restbedrag (binnen 30 dagen):',
+        })}
         <p style="margin: 10px 0 0 0; font-size: 12px;"><strong>Bankgegevens restbedrag:</strong></p>
         <p style="margin: 3px 0; font-size: 12px;">IBAN: NL45 ABNA 0567 8901 23</p>
         <p style="margin: 3px 0; font-size: 12px;">t.n.v. TechFix Service B.V.</p>
@@ -518,14 +613,6 @@ export const generateRepairInvoice = (amount: number, partial: number, date: Dat
         <p style="margin: 0; font-size: 12px;"><strong>✓ Reparatie afgerond:</strong> ${formatDate(date, 'dd-MM-yyyy HH:mm')} uur</p>
         <p style="margin: 5px 0 0 0; font-size: 12px;"><strong>✓ Systeem getest:</strong> Functioneert naar behoren</p>
         <p style="margin: 5px 0 0 0; font-size: 12px;"><strong>🛡️ Garantie:</strong> 3 maanden op onderdelen en arbeid</p>
-      </div>
-
-      <div style="background: #e3f2fd; padding: 10px; margin-bottom: 20px; border-radius: 4px;">
-        <p style="margin: 0; font-size: 11px; color: #666;">
-          <strong>Handtekening opdrachtgever voor akkoord:</strong>
-        </p>
-        <div style="margin: 10px 0; border-bottom: 1px solid #999; height: 40px;"></div>
-        <p style="margin: 0; font-size: 10px; color: #999;">Naam: _________________________ Datum: ${formatDate(date, 'dd-MM-yyyy')}</p>
       </div>
 
       <div style="text-align: center; padding-top: 20px; border-top: 1px solid #ddd;">

@@ -6,6 +6,7 @@ import type {
   BalanceCheck,
   GeneratedTransaction,
 } from '@/types';
+import { formatCurrency } from '@/utils/formatters';
 
 export class ValidationEngine {
   /**
@@ -85,7 +86,7 @@ export class ValidationEngine {
         // Add mismatch error at the beginning (highest priority)
         errors.unshift({
           type: 'AMOUNT_MISMATCH',
-          message: `⚠️ Let op! Het bedrag in de chat (€${transaction.displayAmount!.toFixed(2)}) komt niet overeen met het bedrag op de factuur (€${transaction.actualAmount.toFixed(2)}). Controleer altijd de bijgevoegde documenten! 📋`,
+          message: this.mismatchMessage(transaction),
         });
       }
     }
@@ -195,6 +196,22 @@ export class ValidationEngine {
       Math.abs((a.debit || 0) - (b.debit || 0)) < 0.01 &&
       Math.abs((a.credit || 0) - (b.credit || 0)) < 0.01
     );
+  }
+
+  /**
+   * Melding bij een bewust verschil tussen chat en bijlage. Bij BTW staat erbij
+   * welk bedrag van de bijlage bedoeld is (excl. BTW of het totaal incl. BTW).
+   */
+  private mismatchMessage(transaction: GeneratedTransaction): string {
+    const isReceipt = transaction.attachment?.filename?.toLowerCase().startsWith('kassabon');
+    const vatNote =
+      transaction.vat?.basis === 'excl'
+        ? ' excl. BTW'
+        : transaction.vat?.basis === 'incl'
+          ? ' incl. BTW'
+          : '';
+
+    return `⚠️ Let op! Het bedrag in de chat (${formatCurrency(transaction.displayAmount!)}) komt niet overeen met het bedrag op de ${isReceipt ? 'kassabon' : 'factuur'} (${formatCurrency(transaction.actualAmount)}${vatNote}). Controleer altijd de bijgevoegde documenten! 📋`;
   }
 
   /**

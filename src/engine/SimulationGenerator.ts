@@ -17,6 +17,7 @@ import {
   generateEquipmentInvoice,
   generateRepairInvoice,
 } from '@/utils/receiptGenerator';
+import { calculateVat, fromCents, toCents } from '@/utils/vat';
 
 export class SimulationGenerator {
   private rng: seedrandom.PRNG;
@@ -165,14 +166,29 @@ export class SimulationGenerator {
     // Fill in message template with DISPLAY amount (possibly incorrect)
     const message = this.fillTemplate(template.messageTemplate, { amount: displayAmount, partial });
 
-    // Generate correct answer using ACTUAL amount (always correct)
-    const correctAnswer = this.generateCorrectAnswer(template.correctAnswerTemplate, {
+    // BTW-specificatie op basis van het ACTUAL amount: precies wat op de bijlage staat
+    const vat = template.vat
+      ? calculateVat(actualAmount, template.vat.rate, template.vat.basis)
+      : undefined;
+
+    // Alle bedragen die formules en hints mogen gebruiken
+    const values: Record<string, number | undefined> = {
       amount: actualAmount,
       partial,
-    });
+      excl: vat?.excl,
+      btw: vat?.btw,
+      incl: vat?.incl,
+      rest:
+        partial !== undefined
+          ? fromCents(toCents(vat?.incl ?? actualAmount) - toCents(partial))
+          : undefined,
+    };
 
-    // Fill hints with ACTUAL amount (hints should guide to correct answer)
-    const hints = this.fillHints(template.hints, { amount: actualAmount, partial });
+    // Generate correct answer using ACTUAL amounts (always correct)
+    const correctAnswer = this.generateCorrectAnswer(template.correctAnswerTemplate, values);
+
+    // Fill hints with ACTUAL amounts, in Dutch notation (hints should guide to correct answer)
+    const hints = this.fillHints(template.hints, values);
 
     // Generate dynamic HTML attachment with ACTUAL amounts (correct values on receipt)
     let attachment = template.attachment;
@@ -180,25 +196,25 @@ export class SimulationGenerator {
       const transactionDate = new Date();
       let htmlContent = '';
 
-      switch (template.id) {
-        case 'a1_voorraad_contant':
-          htmlContent = generateWholesaleReceipt(actualAmount, transactionDate);
-          break;
-        case 'a2_voorraad_rekening':
-          htmlContent = generateSupplierInvoice(actualAmount, transactionDate);
-          break;
-        case 'b1_verkoop_factuur':
-        case 'b2_verkoop_contant':
-          htmlContent = generateCateringInvoice(actualAmount, transactionDate);
-          break;
-        case 'd1_inventaris_split':
-          htmlContent = generateEquipmentInvoice(actualAmount, partial!, transactionDate);
-          break;
-        case 'd2_reparatie_split':
-          htmlContent = generateRepairInvoice(actualAmount, partial!, transactionDate);
-          break;
-        default:
-          htmlContent = '';
+      // Alle bonnen en facturen tonen BTW; zonder BTW-instelling geen bijlage
+      if (vat) {
+        switch (template.id) {
+          case 'a1_voorraad_contant':
+            htmlContent = generateWholesaleReceipt(vat, transactionDate);
+            break;
+          case 'a2_voorraad_rekening':
+            htmlContent = generateSupplierInvoice(vat, transactionDate);
+            break;
+          case 'b1_verkoop_factuur':
+            htmlContent = generateCateringInvoice(vat, transactionDate);
+            break;
+          case 'd1_inventaris_split':
+            htmlContent = generateEquipmentInvoice(vat, partial!, transactionDate);
+            break;
+          case 'd2_reparatie_split':
+            htmlContent = generateRepairInvoice(vat, partial!, transactionDate);
+            break;
+        }
       }
 
       attachment = {
@@ -224,6 +240,7 @@ export class SimulationGenerator {
       displayAmount: hasMismatch ? displayAmount : undefined,
       actualAmount,
       mismatchDetails,
+      vat,
     };
   }
 
@@ -248,13 +265,17 @@ export class SimulationGenerator {
   /**
    * Fill template string with values
    */
-  private fillTemplate(template: string, values: Record<string, number | undefined>): string {
+  private fillTemplate(
+    template: string,
+    values: Record<string, number | undefined>,
+    formatValue: (value: number) => string = (value) => value.toString()
+  ): string {
     let result = template;
 
     for (const [key, value] of Object.entries(values)) {
       if (value !== undefined) {
         const regex = new RegExp(`\\{${key}\\}`, 'g');
-        result = result.replace(regex, value.toString());
+        result = result.replace(regex, formatValue(value));
       }
     }
 
@@ -297,7 +318,8 @@ export class SimulationGenerator {
       // This handles: "amount", "partial", "amount - partial"
       // eslint-disable-next-line no-eval
       const result = eval(expression);
-      return typeof result === 'number' ? result : 0;
+      // Afronden op hele centen, zodat bijv. 490.5 - 230 geen zwevendekommaruis geeft
+      return typeof result === 'number' ? fromCents(toCents(result)) : 0;
     } catch (error) {
       console.error('Formula evaluation error:', formula, error);
       return 0;
@@ -308,9 +330,13 @@ export class SimulationGenerator {
    * Fill hint templates with values
    */
   private fillHints(hints: Hint[], values: Record<string, number | undefined>): Hint[] {
+    // Hints tonen bedragen zoals een boekhouder ze schrijft: 1.234,50
+    const dutchAmount = (value: number) =>
+      value.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
     return hints.map((hint) => ({
       ...hint,
-      text: this.fillTemplate(hint.text, values),
+      text: this.fillTemplate(hint.text, values, dutchAmount),
     }));
   }
 

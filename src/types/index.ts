@@ -1,3 +1,7 @@
+import type { VatBasis, VatBreakdown, VatRate } from '@/utils/vat';
+
+export type { VatBasis, VatBreakdown, VatRate };
+
 // ============================================================================
 // STATIC CONFIGURATION (Content)
 // ============================================================================
@@ -82,6 +86,10 @@ export interface TransactionTemplate {
 
   // Amount mismatch feature (for training double-checking)
   allowAmountMismatch?: boolean; // Can this transaction have a chat/receipt amount difference?
+
+  // BTW: tarief en of {amount} excl. of incl. BTW is. Formules en hints kunnen
+  // dan {excl}, {btw}, {incl} en {rest} (= incl - partial) gebruiken.
+  vat?: { rate: VatRate; basis: VatBasis };
 }
 
 export interface TransactionPool {
@@ -138,6 +146,9 @@ export interface GeneratedTransaction {
     receiptAmount: number;
     difference: number; // Positive means chat > receipt, negative means chat < receipt
   };
+
+  // BTW-specificatie zoals die op de bijlage staat (alleen bij templates met vat)
+  vat?: VatBreakdown;
 }
 
 export interface SimulationConfig {

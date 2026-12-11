@@ -25,22 +25,24 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
           filename: 'Kassabon Groothandel.html',
         },
         amountRange: { min: 250, max: 600, step: 50 },
+        vat: { rate: 9, basis: 'incl' }, // Chef Mo noemt wat hij betaald heeft
         correctAnswerTemplate: [
-          { account: getAccount('voorraad'), debitFormula: 'amount', creditFormula: null },
-          { account: getAccount('kas'), debitFormula: null, creditFormula: 'amount' },
+          { account: getAccount('voorraad'), debitFormula: 'excl', creditFormula: null },
+          { account: getAccount('te_verrekenen_btw'), debitFormula: 'btw', creditFormula: null },
+          { account: getAccount('kas'), debitFormula: null, creditFormula: 'incl' },
         ],
         hints: [
           {
             level: 1,
-            text: 'Je koopt iets (voorraad neemt toe) en betaalt contant (kas neemt af). Welke kant is debet, welke credit?',
+            text: 'Je koopt voorraad en betaalt contant (kas neemt af). Op de kassabon staat ook BTW, en die mag je verrekenen. Welke rekeningen gebruik je?',
           },
           {
             level: 2,
-            text: 'Gebruik de rekeningen "Voorraad" en "Kas". Voorraad is een actief, dus toename = debet.',
+            text: 'Gebruik "Voorraad" (debet, bedrag excl. BTW), "Te verrekenen BTW" (debet) en "Kas" (credit, het totaal van de kassabon).',
           },
           {
             level: 3,
-            text: 'Voorraad €{amount} debet, Kas €{amount} credit.',
+            text: 'Voorraad €{excl} debet, Te verrekenen BTW €{btw} debet, Kas €{incl} credit.',
           },
         ],
         feedbackCorrect: {
@@ -50,8 +52,8 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         feedbackIncorrect: {
           message: 'Dat klopt nog niet helemaal.',
         },
-        complexity: 'basic',
-        requiresMultipleRows: false,
+        complexity: 'medium',
+        requiresMultipleRows: true,
         allowAmountMismatch: true,
       },
       {
@@ -65,22 +67,24 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
           filename: 'Factuur Leverancier.html',
         },
         amountRange: { min: 300, max: 700, step: 50 },
+        vat: { rate: 9, basis: 'excl' }, // zakelijke bestelling, prijs excl. BTW
         correctAnswerTemplate: [
-          { account: getAccount('voorraad'), debitFormula: 'amount', creditFormula: null },
-          { account: getAccount('crediteuren'), debitFormula: null, creditFormula: 'amount' },
+          { account: getAccount('voorraad'), debitFormula: 'excl', creditFormula: null },
+          { account: getAccount('te_verrekenen_btw'), debitFormula: 'btw', creditFormula: null },
+          { account: getAccount('crediteuren'), debitFormula: null, creditFormula: 'incl' },
         ],
         hints: [
           {
             level: 1,
-            text: 'Je ontvangt voorraad (toename actief) maar betaalt nog niet. Wat voor schuld ontstaat er?',
+            text: 'Je ontvangt voorraad (toename actief) maar betaalt nog niet. Wat voor schuld ontstaat er, en wat doe je met de BTW op de factuur?',
           },
           {
             level: 2,
-            text: 'Gebruik "Voorraad" (debet) en "Crediteuren" (credit).',
+            text: 'Gebruik "Voorraad" (debet, excl. BTW), "Te verrekenen BTW" (debet) en "Crediteuren" (credit, het factuurtotaal).',
           },
           {
             level: 3,
-            text: 'Voorraad €{amount} debet, Crediteuren €{amount} credit.',
+            text: 'Voorraad €{excl} debet, Te verrekenen BTW €{btw} debet, Crediteuren €{incl} credit.',
           },
         ],
         feedbackCorrect: {
@@ -91,8 +95,8 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         feedbackIncorrect: {
           message: 'Niet helemaal correct.',
         },
-        complexity: 'basic',
-        requiresMultipleRows: false,
+        complexity: 'medium',
+        requiresMultipleRows: true,
         allowAmountMismatch: true,
       },
     ],
@@ -111,40 +115,42 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         poolId: 'pool_b',
         sender: CHARACTERS.fatima,
         messageTemplate:
-          'Goed nieuws! We hebben net een cateringopdracht verkocht aan een advocatenkantoor. {amount} broodjes voor €{amount}. Ze betalen over 14 dagen, ik heb een factuur gestuurd. 📊',
+          'Goed nieuws! Er is net een cateringorder binnengekomen van een advocatenkantoor, voor €{amount}. Ze betalen over 14 dagen, ik heb de factuur al verstuurd. 📊',
         attachment: {
           type: 'html',
           filename: 'Factuur Advocatenkantoor.html',
         },
         amountRange: { min: 200, max: 500, step: 50 },
+        vat: { rate: 9, basis: 'excl' }, // levering aan een bedrijf: prijs excl. BTW
         correctAnswerTemplate: [
-          { account: getAccount('debiteuren'), debitFormula: 'amount', creditFormula: null },
-          { account: getAccount('omzet'), debitFormula: null, creditFormula: 'amount' },
+          { account: getAccount('debiteuren'), debitFormula: 'incl', creditFormula: null },
+          { account: getAccount('omzet'), debitFormula: null, creditFormula: 'excl' },
+          { account: getAccount('te_verrekenen_btw'), debitFormula: null, creditFormula: 'btw' },
         ],
         hints: [
           {
             level: 1,
-            text: 'Je verkoopt iets (omzet) maar krijgt het geld nog niet meteen. Wat gebeurt er met je vordering?',
+            text: 'Je verkoopt iets (omzet) maar krijgt het geld nog niet meteen. Wat gebeurt er met je vordering, en aan wie moet je de BTW op de factuur afdragen?',
           },
           {
             level: 2,
-            text: 'Gebruik "Debiteuren" (debet) voor de vordering en "Omzet" (credit) voor de verkoop.',
+            text: 'Gebruik "Debiteuren" (debet, het factuurtotaal incl. BTW), "Omzet" (credit, excl. BTW) en "Te verrekenen BTW" (credit).',
           },
           {
             level: 3,
-            text: 'Debiteuren €{amount} debet, Omzet €{amount} credit.',
+            text: 'Debiteuren €{incl} debet, Omzet €{excl} credit, Te verrekenen BTW €{btw} credit.',
           },
         ],
         feedbackCorrect: {
           message: 'Goed geboekt!',
           characterQuote:
-            'Precies, we hebben de omzet, maar het geld nog niet. Daarom debiteuren! 📊',
+            'Precies: de omzet is excl. BTW, maar de klant betaalt ons straks het hele factuurbedrag. 📊',
         },
         feedbackIncorrect: {
           message: 'Nog niet helemaal goed.',
         },
-        complexity: 'basic',
-        requiresMultipleRows: false,
+        complexity: 'medium',
+        requiresMultipleRows: true,
         allowAmountMismatch: true,
       },
       {
@@ -323,37 +329,35 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         },
         amountRange: { min: 400, max: 900, step: 100 },
         partialPaymentRange: { min: 25, max: 50, step: 5 }, // Percentage
+        vat: { rate: 21, basis: 'incl' }, // Chef Mo noemt de aankoopprijs incl. BTW
         correctAnswerTemplate: [
-          { account: getAccount('inventaris'), debitFormula: 'amount', creditFormula: null },
+          { account: getAccount('inventaris'), debitFormula: 'excl', creditFormula: null },
+          { account: getAccount('te_verrekenen_btw'), debitFormula: 'btw', creditFormula: null },
           { account: getAccount('kas'), debitFormula: null, creditFormula: 'partial' },
-          {
-            account: getAccount('crediteuren'),
-            debitFormula: null,
-            creditFormula: 'amount - partial',
-          },
+          { account: getAccount('crediteuren'), debitFormula: null, creditFormula: 'rest' },
         ],
         hints: [
           {
             level: 1,
-            text: 'Je koopt inventaris, betaalt deels contant en hebt een schuld voor de rest. Hoeveel regels heb je nodig?',
+            text: 'Je koopt inventaris, betaalt deels contant en hebt een schuld voor de rest. Vergeet de BTW op de factuur niet. Hoeveel regels heb je nodig?',
           },
           {
             level: 2,
-            text: 'Drie regels: Inventaris (debet €{amount}), Kas (credit €{partial}), Crediteuren (credit voor de rest).',
+            text: 'Vier regels: Inventaris (debet, excl. BTW), Te verrekenen BTW (debet), Kas (credit €{partial}) en Crediteuren (credit, het restbedrag).',
           },
           {
             level: 3,
-            text: 'Inventaris €{amount} debet, Kas €{partial} credit, Crediteuren €{amount - partial} credit.',
+            text: 'Inventaris €{excl} debet, Te verrekenen BTW €{btw} debet, Kas €{partial} credit, Crediteuren €{rest} credit.',
           },
         ],
         feedbackCorrect: {
           message: 'Goed geboekt!',
-          characterQuote: 'Mooi! Drie regels, maar het klopt. Nu kan ik weer frituren! 🍟',
+          characterQuote: 'Mooi! Vier regels, maar het klopt. Nu kan ik weer frituren! 🍟',
         },
         feedbackIncorrect: {
-          message: 'Let op: deze transactie heeft drie regels nodig.',
+          message: 'Let op: deze transactie heeft vier regels nodig.',
         },
-        complexity: 'medium',
+        complexity: 'advanced',
         requiresMultipleRows: true,
         allowAmountMismatch: true,
       },
@@ -362,34 +366,32 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         poolId: 'pool_d',
         sender: CHARACTERS.chef_mo,
         messageTemplate:
-          'De koelkast was stuk, gelukkig kon de technicus hem repareren voor €{amount}. Ik heb €{partial} contant betaald, de rest komt op de factuur volgende maand.',
+          'De koelkast was stuk, gelukkig kon de technicus hem repareren voor €{amount}. Ik heb €{partial} contant betaald, de rest betalen we volgende maand.',
         attachment: {
           type: 'html',
           filename: 'Factuur Reparatie.html',
         },
         amountRange: { min: 200, max: 500, step: 50 },
         partialPaymentRange: { min: 30, max: 60, step: 5 }, // Percentage
+        vat: { rate: 21, basis: 'incl' }, // Chef Mo noemt de reparatieprijs incl. BTW
         correctAnswerTemplate: [
-          { account: getAccount('overige_kosten'), debitFormula: 'amount', creditFormula: null },
+          { account: getAccount('overige_kosten'), debitFormula: 'excl', creditFormula: null },
+          { account: getAccount('te_verrekenen_btw'), debitFormula: 'btw', creditFormula: null },
           { account: getAccount('kas'), debitFormula: null, creditFormula: 'partial' },
-          {
-            account: getAccount('crediteuren'),
-            debitFormula: null,
-            creditFormula: 'amount - partial',
-          },
+          { account: getAccount('crediteuren'), debitFormula: null, creditFormula: 'rest' },
         ],
         hints: [
           {
             level: 1,
-            text: 'Reparaties zijn kosten, geen inventaris. Je betaalt deels contant. Hoeveel regels?',
+            text: 'Reparaties zijn kosten, geen inventaris. Je betaalt deels contant, en op de factuur staat BTW. Hoeveel regels?',
           },
           {
             level: 2,
-            text: 'Drie regels: Overige kosten (debet €{amount}), Kas (credit €{partial}), Crediteuren (credit voor de rest).',
+            text: 'Vier regels: Overige kosten (debet, excl. BTW), Te verrekenen BTW (debet), Kas (credit €{partial}) en Crediteuren (credit, het restbedrag).',
           },
           {
             level: 3,
-            text: 'Overige kosten €{amount} debet, Kas €{partial} credit, Crediteuren €{amount - partial} credit.',
+            text: 'Overige kosten €{excl} debet, Te verrekenen BTW €{btw} debet, Kas €{partial} credit, Crediteuren €{rest} credit.',
           },
         ],
         feedbackCorrect: {
@@ -399,7 +401,7 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         feedbackIncorrect: {
           message: 'Let op: reparaties zijn kosten, geen inventaris.',
         },
-        complexity: 'medium',
+        complexity: 'advanced',
         requiresMultipleRows: true,
         allowAmountMismatch: true,
       },
