@@ -54,6 +54,7 @@ export class SimulationGenerator {
       const transaction = this.generateTransaction(
         template,
         i + 1,
+        pools[i].timeSlot,
         config,
         hasMismatch,
         transactions
@@ -144,6 +145,7 @@ export class SimulationGenerator {
   private generateTransaction(
     template: TransactionTemplate,
     transactionNumber: number,
+    timeSlot: string,
     _config: SimulationConfig,
     hasMismatch: boolean = false,
     earlierTransactions: GeneratedTransaction[] = []
@@ -262,7 +264,7 @@ export class SimulationGenerator {
       id: this.generateId(),
       templateId: template.id,
       transactionNumber,
-      timeSlot: template.poolId.replace('pool_', '').toUpperCase(),
+      timeSlot,
       sender: template.sender,
       message,
       attachment,

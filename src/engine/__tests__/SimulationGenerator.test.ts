@@ -133,6 +133,19 @@ describe('SimulationGenerator', () => {
     });
   });
 
+  describe('time slot', () => {
+    it('gives each transaction the time of day of its pool', () => {
+      const generator = new SimulationGenerator('time-slot-seed');
+      const simulation = generator.generateSimulation(
+        'user1',
+        [mockPool, mockPoolWithPartial],
+        mockConfig
+      );
+
+      expect(simulation.transactions.map((t) => t.timeSlot)).toEqual(['10:00', '14:00']);
+    });
+  });
+
   describe('amount generation', () => {
     it('should generate amounts within specified range', () => {
       const generator = new SimulationGenerator('test-seed');
