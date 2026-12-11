@@ -25,13 +25,13 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({ isOpen, data }
       <div className="p-4 sm:p-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold text-secondary-deep flex items-center gap-2">
+          <h2 className="min-w-0 text-xl font-semibold text-secondary-deep flex items-center gap-2">
             <span>📎</span>
-            <span>{data.filename}</span>
+            <span className="min-w-0 break-words">{data.filename}</span>
           </h2>
           <button
             onClick={closeModal}
-            className="grid h-10 w-10 place-items-center rounded-full text-gray-600 hover:bg-gray-100 hover:text-ink transition-colors"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-gray-600 hover:bg-gray-100 hover:text-ink transition-colors"
             aria-label="Sluiten"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -71,6 +71,15 @@ async function meet(container: Locator, html: string) {
     }
     const wortel = el.firstElementChild as HTMLElement;
     const stijl = getComputedStyle(wortel);
+    // Een verkleind document zou door de breedte- en lettercontrole glippen: computed
+    // font-size en scrollWidth negeren transform en zoom. Meet daarom de getekende schaal.
+    let schaal = wortel.getBoundingClientRect().width / wortel.offsetWidth;
+    for (let n: HTMLElement | null = wortel; n; n = n.parentElement) {
+      const zoom = parseFloat(getComputedStyle(n).getPropertyValue('zoom') || '1');
+      if (zoom !== 1) schaal = Math.min(schaal, zoom);
+    }
+    const metRuimte = (sel: string) =>
+      [...el.querySelectorAll(sel)].filter((x) => x.getClientRects().length > 0).length;
     return {
       scrollWidth: el.scrollWidth,
       clientWidth: el.clientWidth,
@@ -78,11 +87,16 @@ async function meet(container: Locator, html: string) {
       scheef,
       paddingLeft: stijl.paddingLeft,
       maxWidth: stijl.maxWidth,
+      schaal,
+      smalZichtbaar: metRuimte('.fb-smal, .fb-kort'),
+      breedVerborgen:
+        el.querySelectorAll('.fb-aantal, .fb-prijs, .fb-breed').length -
+        metRuimte('.fb-aantal, .fb-prijs, .fb-breed'),
     };
   }, html);
 }
 
-for (const breedte of [360, 390]) {
+for (const breedte of [320, 360, 390]) {
   test(`elke bijlage past zonder zijwaarts schuiven op ${breedte} px`, async ({ page }) => {
     await page.setViewportSize({ width: breedte, height: 844 });
     await startDag(page);
@@ -94,8 +108,19 @@ for (const breedte of [360, 390]) {
         m.clientWidth + 1
       );
       expect(m.kleinsteLetter, `${naam}: kleinste letter`).toBeGreaterThanOrEqual(11);
+      expect(m.schaal, `${naam}: niet verkleind`).toBeGreaterThan(0.99);
       expect(m.scheef, `${naam}: bedragen onder elkaar, tabel tot de rand`).toBeLessThanOrEqual(2);
     }
+
+    // De langste bestandsnaam in de game. "Advocatenkantoor.html" heeft geen afbreekpunt.
+    const kop = page.getByRole('dialog').locator('h2').first(); // de kop staat vóór het document
+    await kop.locator('span').last().evaluate((el) => {
+      el.textContent = 'Factuur Advocatenkantoor.html';
+    });
+    const kopTeBreed = await kop.evaluate(
+      (el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth
+    );
+    expect(kopTeBreed, 'kop van de bijlage past').toBeLessThanOrEqual(1);
 
     const sluiten = page.getByRole('dialog').getByRole('button', { name: 'Sluiten' });
     await expect(sluiten).toHaveCount(2);
@@ -107,18 +132,24 @@ for (const breedte of [360, 390]) {
   });
 }
 
-test('op een desktop blijven de documenten gelijk', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await startDag(page);
-  const container = await openBijlage(page);
+// Vanaf 640 px (Tailwinds sm) verandert er niets aan de documenten: een iPad staand, een
+// half laptopscherm en een gewoon scherm.
+for (const breedte of [768, 1280]) {
+  test(`op ${breedte} px blijven de documenten gelijk`, async ({ page }) => {
+    await page.setViewportSize({ width: breedte, height: 800 });
+    await startDag(page);
+    const container = await openBijlage(page);
 
-  for (const [naam, html] of DOCS) {
-    const m = await meet(container, html);
-    const kassabon = naam.startsWith('kassabon');
-    expect(m.paddingLeft, `${naam}: padding`).toBe(kassabon ? '30px' : '40px');
-    expect(m.maxWidth, `${naam}: max-width`).toBe(kassabon ? '450px' : '600px');
-  }
-});
+    for (const [naam, html] of DOCS) {
+      const m = await meet(container, html);
+      const kassabon = naam.startsWith('kassabon');
+      expect(m.paddingLeft, `${naam}: padding`).toBe(kassabon ? '30px' : '40px');
+      expect(m.maxWidth, `${naam}: max-width`).toBe(kassabon ? '450px' : '600px');
+      expect(m.smalZichtbaar, `${naam}: smalle varianten verborgen`).toBe(0);
+      expect(m.breedVerborgen, `${naam}: brede kolommen zichtbaar`).toBe(0);
+    }
+  });
+}
 
 /** De berekende lettergrootte van elk invoerveld en elke keuzelijst in de journaalpost. */
 async function veldletters(page: Page): Promise<string[]> {

@@ -68,18 +68,24 @@ const formatQuantity = (line: DocumentLine): string =>
  * Prijs weg en staat "aantal × prijs" onder de omschrijving. De labels van subtotaal,
  * BTW en totaal staan er twee keer: over drie kolommen (fb-breed) en over één (fb-kort).
  * CSS kan colspan niet veranderen, en een zichtbare cel over drie kolommen zou de
- * bedragen uit de lijn duwen. Het adres onder de bedrijfsnaam lijnt links uit.
- * Op een groter scherm verandert er niets.
+ * bedragen uit de lijn duwen. Het adres onder de bedrijfsnaam lijnt links uit, en een
+ * kop als REPARATIEFACTUUR mag op een heel smal scherm (320 px) afbreken.
+ * Onder 640 px (Tailwinds sm) krimpt de rand van elk document mee met het scherm.
+ * Vanaf 640 px verandert er niets.
  */
 const SMAL_SCHERM = `<style>
   .fb-smal, .fb-kort { display: none; }
+  @media (max-width: 639px) {
+    .fb-doc { padding: max(12px, 4vw) !important; }
+  }
   @media (max-width: 480px) {
     .fb-regels .fb-aantal, .fb-regels .fb-prijs, .fb-regels .fb-breed { display: none; }
     .fb-regels .fb-smal { display: block; }
     .fb-regels .fb-kort { display: table-cell; }
     .fb-regels th, .fb-regels td { width: auto !important; padding: 8px !important; }
-    .fb-regels td:first-child { overflow-wrap: anywhere; }
+    .fb-regels td:first-child, .fb-regels .fb-kort { overflow-wrap: anywhere; }
     .fb-adres { text-align: left !important; }
+    .fb-doc h1, .fb-doc h2 { overflow-wrap: anywhere; }
   }
 </style>`;
 
@@ -200,7 +206,7 @@ const renderReceipt = (
   const receiptNumber = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
 
   return `
-    <div style="font-family: 'Courier New', monospace; padding: clamp(12px, 4vw, 30px); max-width: 450px; margin: 0 auto; background: white; border: 2px solid #333; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <div class="fb-doc" style="font-family: 'Courier New', monospace; padding: 30px; max-width: 450px; margin: 0 auto; background: white; border: 2px solid #333; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">${SMAL_SCHERM}
       <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px dashed #999; padding-bottom: 15px;">
         <h2 style="margin: 0; font-size: 24px; color: ${shop.color};">${shop.shop}</h2>
         <p style="margin: 5px 0; font-size: 13px; color: #666;">${shop.address}</p>
@@ -335,7 +341,7 @@ export const generateSoftwareInvoice = (vat: VatBreakdown, date: Date): string =
   const period = date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: clamp(12px, 4vw, 40px); max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
       <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #5c6bc0;">Boekhoudwolk</h1>
@@ -407,7 +413,7 @@ export const generateSupplierInvoice = (vat: VatBreakdown, date: Date): string =
   const paymentDue = addDays(date, 30);
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: clamp(12px, 4vw, 40px); max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
       <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #2196F3;">BioVers Groothandel</h1>
@@ -504,7 +510,7 @@ export const generateCateringInvoice = (vat: VatBreakdown, date: Date): string =
   const paymentDue = addDays(date, 14);
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: clamp(12px, 4vw, 40px); max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
       <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #FF6B35;">FreshBites</h1>
@@ -588,7 +594,7 @@ export const generateEquipmentInvoice = (
     .padStart(4, '0')}`;
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: clamp(12px, 4vw, 40px); max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
       <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 32px; color: #e91e63;">KeukenGigant</h1>
@@ -709,7 +715,7 @@ export const generateRepairInvoice = (vat: VatBreakdown, partial: number, date: 
     .padStart(3, '0')}`;
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: clamp(12px, 4vw, 40px); max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
       <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #ff9800;">TechFix Service</h1>
