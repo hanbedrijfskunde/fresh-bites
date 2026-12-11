@@ -14,16 +14,16 @@ export const Avatar: React.FC<AvatarProps> = ({ character, size = 'md' }) => {
   };
 
   const borderColors: Record<string, string> = {
-    chef_mo: 'border-primary',
-    fatima: 'border-secondary',
-    system: 'border-gray-400',
+    chef_mo: 'border-primary-light',
+    fatima: 'border-secondary-light',
+    system: 'border-bamboo',
   };
 
   return (
     <div
-      className={`${sizeClasses[size]} rounded-full bg-white border-2 ${
+      className={`${sizeClasses[size]} rounded-full bg-bulb border-[3px] ${
         borderColors[character.id] || 'border-gray-300'
-      } flex items-center justify-center shadow-sm`}
+      } flex shrink-0 items-center justify-center`}
       role="img"
       aria-label={`${character.name} avatar`}
     >

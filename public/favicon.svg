@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Teal truck flank with the coral wave and a marquee bulb -->
+  <rect width="64" height="64" rx="16" fill="#1E7377"/>
+  <path d="M0 40c10.7-8 21.3-8 32 0s21.3 8 32 0v8c0 8.8-7.2 16-16 16H16C7.2 64 0 56.8 0 48z" fill="#EF7D52"/>
+  <path d="M0 40c10.7-8 21.3-8 32 0s21.3 8 32 0" fill="none" stroke="#FFE4BC" stroke-width="3"/>
+  <circle cx="32" cy="22" r="9" fill="#FFE4BC"/>
+  <circle cx="32" cy="22" r="13" fill="none" stroke="#FFE4BC" stroke-opacity=".35" stroke-width="3"/>
+</svg>

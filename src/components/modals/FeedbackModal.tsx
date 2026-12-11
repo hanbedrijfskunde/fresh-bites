@@ -25,29 +25,33 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, data }) =>
     <Modal isOpen={isOpen} onClose={data.isCorrect ? handleNext : closeModal} size="md">
       <div className="p-8 text-center">
         {/* Icon */}
-        <div className="text-6xl mb-4">
-          {data.isCorrect ? '✅' : '❌'}
+        <div className="text-6xl mb-3" aria-hidden="true">
+          {data.isCorrect ? '🤙' : '❌'}
         </div>
 
         {/* Title */}
-        <h2 className="text-2xl font-bold mb-4">
+        <h2
+          className={`font-display text-[2rem] leading-tight mb-4 ${
+            data.isCorrect ? 'text-success' : 'text-error'
+          }`}
+        >
           {data.isCorrect ? 'Goed geboekt!' : 'Dat klopt nog niet helemaal'}
         </h2>
 
         {/* Message */}
-        <p className="text-lg text-gray-700 mb-4">{data.message}</p>
+        <p className="text-lg leading-relaxed text-gray-700 mb-4">{data.message}</p>
 
         {/* Character Quote */}
         {data.characterQuote && (
-          <div className="bg-gray-50 rounded-lg p-4 mb-6">
-            <p className="text-gray-800 italic">"{data.characterQuote}"</p>
+          <div className="bg-lagoon-wash rounded-2xl rounded-tl-md p-4 mb-6">
+            <p className="text-ink italic">"{data.characterQuote}"</p>
           </div>
         )}
 
         {/* Stars Earned (if correct) */}
         {data.isCorrect && data.starsEarned > 0 && (
           <div className="mb-6">
-            <p className="text-primary font-semibold text-xl">
+            <p className="inline-block rounded-full bg-bulb px-4 py-1.5 text-primary font-semibold text-xl">
               +{data.starsEarned.toFixed(1)} ⭐ verdiend!
             </p>
           </div>
@@ -62,10 +66,10 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, data }) =>
               return (
                 <div
                   key={idx}
-                  className={`text-sm rounded-lg p-3 ${
+                  className={`text-sm rounded-xl p-3 ${
                     isMismatchError
-                      ? 'bg-orange-50 border-2 border-orange-400 text-orange-900 font-semibold'
-                      : 'bg-red-50 text-red-700'
+                      ? 'bg-bulb/70 border-2 border-warning text-ink font-semibold'
+                      : 'bg-error/10 text-error-dark'
                   }`}
                 >
                   {error.message}
@@ -86,11 +90,11 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, data }) =>
 
         {/* Solution (after 3 attempts) */}
         {data.showSolution && data.solution && (
-          <div className="bg-hint/10 border border-hint rounded-lg p-4 mb-6 text-left">
+          <div className="bg-hint/10 border-2 border-hint/40 rounded-2xl p-4 mb-6 text-left">
             <h3 className="font-semibold mb-3 text-hint">Correcte uitwerking:</h3>
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b">
+                <tr className="border-b border-hint/30">
                   <th className="text-left py-2">Rekening</th>
                   <th className="text-right py-2">Debet</th>
                   <th className="text-right py-2">Credit</th>
@@ -98,12 +102,12 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, data }) =>
               </thead>
               <tbody>
                 {data.solution.map((entry, index) => (
-                  <tr key={index} className="border-b last:border-b-0">
+                  <tr key={index} className="border-b border-hint/20 last:border-b-0">
                     <td className="py-2">{entry.account.name}</td>
-                    <td className="text-right py-2">
+                    <td className="text-right py-2 tabular-nums">
                       {entry.debit ? formatCurrency(entry.debit) : '—'}
                     </td>
-                    <td className="text-right py-2">
+                    <td className="text-right py-2 tabular-nums">
                       {entry.credit ? formatCurrency(entry.credit) : '—'}
                     </td>
                   </tr>

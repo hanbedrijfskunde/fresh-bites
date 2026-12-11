@@ -25,13 +25,13 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({ isOpen, data }
       <div className="p-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold flex items-center gap-2">
+          <h2 className="text-xl font-semibold text-secondary-deep flex items-center gap-2">
             <span>📎</span>
             <span>{data.filename}</span>
           </h2>
           <button
             onClick={closeModal}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            className="grid h-10 w-10 place-items-center rounded-full text-gray-600 hover:bg-gray-100 hover:text-ink transition-colors"
             aria-label="Sluiten"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -46,10 +46,10 @@ export const AttachmentModal: React.FC<AttachmentModalProps> = ({ isOpen, data }
         </div>
 
         {/* Content */}
-        <div className="bg-gray-50 rounded-lg p-4 min-h-[400px] flex items-center justify-center">
+        <div className="bg-gray-100 rounded-2xl p-4 min-h-[400px] flex items-center justify-center">
           {data.type === 'html' ? (
             <div
-              className="w-full max-h-[600px] overflow-auto bg-white p-4"
+              className="w-full max-h-[600px] overflow-auto bg-white p-4 shadow-sm"
               dangerouslySetInnerHTML={{ __html: data.htmlContent || '' }}
             />
           ) : (

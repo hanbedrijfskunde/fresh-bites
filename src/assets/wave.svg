@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="12" viewBox="0 0 80 12">
+  <!-- Seamless wave tile, used as a CSS mask. Filled above the wave line. -->
+  <path d="M0 0H80V6C66.7 12 53.3 12 40 6C26.7 0 13.3 0 0 6Z" fill="#000"/>
+</svg>

@@ -1,3 +1,13 @@
+/*
+ * FreshBites, beach edition.
+ * One idea: the app is the food truck from the start-screen artwork.
+ * - The header is the teal truck flank, ending in the coral wave of its paint job.
+ * - Places where the student works (start form, journal) are bamboo-framed menu boards.
+ * - Progress hangs as the string lights above the serving hatch.
+ * - The wordmark copies the marquee sign: cream letters, coral outline, teal shadow.
+ * Everything else stays quiet: sand ground, deep-water text, one coral action colour.
+ */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,84 +17,162 @@
     @apply box-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply m-0 p-0 font-sans antialiased bg-gray-50 text-gray-900;
+    @apply m-0 p-0 font-sans antialiased bg-gray-50 text-ink;
+    font-feature-settings: 'kern';
   }
 
   #root {
     @apply min-h-screen;
   }
+
+  /* Leckerli One ships one weight; never let the browser fake a bold. */
+  .font-display {
+    font-weight: 400;
+    font-synthesis: none;
+    letter-spacing: 0.005em;
+  }
+
+  :focus-visible {
+    outline: 3px solid #2f9c9e;
+    outline-offset: 2px;
+  }
 }
 
 @layer components {
-  /* Chat bubble styles */
+  /* Wordmark: cream marquee letters with coral outline and a hard teal shadow. */
+  .wordmark {
+    @apply font-display text-bulb;
+    font-weight: 400;
+    font-synthesis: none;
+    -webkit-text-stroke: 4px #b9441f;
+    paint-order: stroke fill;
+    text-shadow: 0 3px 0 #134a50;
+    line-height: 1;
+  }
+
+  /* Bamboo-framed board, as the menu board on the truck. */
+  .bamboo-frame {
+    border: 10px solid #cfa052;
+    border-image: url('../assets/bamboo-frame.svg') 10 round;
+  }
+
+  .bamboo-frame-thin {
+    border: 8px solid #cfa052;
+    border-image: url('../assets/bamboo-frame.svg') 10 round;
+  }
+
+  /* Wave edge. Colour comes from `color`, the shape from the mask. */
+  .wave-down,
+  .wave-up {
+    background-color: currentColor;
+    -webkit-mask: url('../assets/wave.svg') repeat-x 0 0 / 80px 100%;
+    mask: url('../assets/wave.svg') repeat-x 0 0 / 80px 100%;
+  }
+
+  .wave-up {
+    transform: scaleY(-1);
+  }
+
+  /* Chat wallpaper: shallow lagoon with faint swell lines. */
+  .lagoon-wallpaper {
+    background-color: #ddf1ee;
+    background-image: url('../assets/lagoon-pattern.svg');
+    background-size: 120px 48px;
+  }
+
+  /* Chat bubbles */
   .message-bubble {
-    @apply rounded-2xl px-4 py-3 shadow-sm max-w-2xl;
+    @apply rounded-2xl rounded-tl-md px-4 py-3 max-w-2xl;
+    box-shadow: 0 1px 0 rgba(19, 74, 80, 0.12);
   }
 
   .message-bubble-received {
-    @apply bg-white border border-gray-200;
+    @apply bg-white;
   }
 
   .message-bubble-system {
-    @apply bg-gray-100 border border-gray-300;
+    @apply bg-paper border border-dashed border-bamboo;
   }
 
-  /* Modal overlay */
+  /* Modal */
   .modal-overlay {
-    @apply fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50;
+    @apply fixed inset-0 flex items-center justify-center z-50 backdrop-blur-sm;
+    background-color: rgba(19, 74, 80, 0.62);
   }
 
   .modal-content {
-    @apply bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto;
+    @apply bg-paper rounded-[1.75rem] w-full mx-4 max-h-[90vh] overflow-y-auto;
+    box-shadow:
+      0 8px 0 rgba(19, 74, 80, 0.35),
+      0 32px 64px -24px rgba(0, 0, 0, 0.55);
   }
 
-  /* Button styles */
+  /* Buttons: pill shape (surfboard), hard bottom shadow like the sign letters.
+     Pressing pushes the button down into its shadow. */
   .btn {
-    @apply px-4 py-2 rounded-lg font-medium transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-semibold
+      transition-[transform,box-shadow,background-color] duration-150 select-none;
+    box-shadow: 0 4px 0 var(--btn-edge, transparent);
+  }
+
+  .btn:not(:disabled):active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 var(--btn-edge, transparent);
   }
 
   .btn-primary {
-    @apply bg-primary text-white hover:bg-primary-dark focus:ring-primary;
+    @apply bg-primary text-white hover:bg-primary-dark;
+    --btn-edge: #6e2810;
   }
 
   .btn-secondary {
-    @apply bg-secondary text-white hover:bg-secondary-light focus:ring-secondary;
+    @apply bg-secondary text-white hover:bg-secondary-deep;
+    --btn-edge: #0c3237;
   }
 
   .btn-success {
-    @apply bg-success text-white hover:bg-green-600 focus:ring-success;
+    @apply bg-success text-white hover:bg-success-dark;
+    --btn-edge: #1a4520;
   }
 
   .btn-error {
-    @apply bg-error text-white hover:bg-red-600 focus:ring-error;
+    @apply bg-error text-white hover:bg-error-dark;
+    --btn-edge: #6e1d17;
   }
 
   .btn-hint {
-    @apply bg-hint text-white hover:bg-blue-600 focus:ring-hint;
+    @apply bg-hint text-white hover:bg-hint-dark;
+    --btn-edge: #183f68;
   }
 
-  .btn-disabled {
-    @apply bg-gray-300 text-gray-500 cursor-not-allowed hover:bg-gray-300;
+  .btn-disabled,
+  .btn:disabled {
+    @apply bg-gray-200 text-gray-500 cursor-not-allowed hover:bg-gray-200;
+    --btn-edge: #d6c4a3;
   }
 
-  /* Input styles */
+  /* Inputs */
   .input {
-    @apply px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-colors;
+    @apply px-3 py-2 bg-white border-2 border-gray-200 rounded-xl text-ink
+      placeholder:text-gray-400 transition-colors
+      focus:outline-none focus:border-secondary-light focus:ring-4 focus:ring-secondary-light/20;
+  }
+
+  .input:disabled {
+    @apply bg-gray-100 text-gray-500;
   }
 
   .input-error {
-    @apply border-error focus:ring-error;
-  }
-
-  /* Focus indicators for accessibility */
-  .focus-visible {
-    @apply ring-2 ring-primary ring-offset-2;
+    @apply border-error focus:border-error focus:ring-error/20;
   }
 }
 
 @layer utilities {
-  /* Custom animations */
   @keyframes slideIn {
     from {
       opacity: 0;
@@ -100,6 +188,22 @@
     animation: slideIn 0.3s ease-out;
   }
 
+  /* The start board rises in from the sand, once. */
+  @keyframes boardIn {
+    from {
+      opacity: 0;
+      transform: translateY(24px) rotate(-1.5deg);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) rotate(0);
+    }
+  }
+
+  .animate-board-in {
+    animation: boardIn 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.15s both;
+  }
+
   @keyframes fadeIn {
     from {
       opacity: 0;
@@ -113,26 +217,41 @@
     animation: fadeIn 0.2s ease-out;
   }
 
-  /* Smooth transitions */
   .transition-smooth {
     @apply transition-all duration-300 ease-in-out;
   }
 }
 
-/* Custom scrollbar for webkit browsers */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Scrollbar in sand and bamboo */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-gray-100;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-gray-300 rounded-full;
+  background: #d6c4a3;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-400;
+  background: #cfa052;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }

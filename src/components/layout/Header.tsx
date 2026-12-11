@@ -10,31 +10,34 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ currentTransaction, stars }) => {
   return (
-    <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-10">
-      <div className="max-w-7xl mx-auto px-4 py-4">
-        <div className="flex items-center justify-between">
-          {/* Logo and Title */}
-          <div className="flex items-center gap-3">
-            <span className="text-3xl">🚚</span>
-            <div>
-              <h1 className="text-xl font-bold text-primary">FreshBites</h1>
-              <p className="text-xs text-gray-500">Boekhoudsimulatie</p>
-            </div>
+    <header className="sticky top-0 z-20 bg-secondary text-bulb">
+      <div className="max-w-7xl mx-auto px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          {/* Wordmark, styled like the marquee sign on the truck */}
+          <div className="flex items-baseline gap-3">
+            <h1 className="wordmark text-[2rem] sm:text-[2.25rem]">FreshBites</h1>
+            <p className="hidden text-sm text-bulb/85 sm:block">Boekhoudsimulatie</p>
           </div>
 
-          {/* Right - Stars, Timer and Time */}
-          <div className="flex items-center gap-6">
+          {/* Stars, timer and time of day */}
+          <div className="flex items-center gap-4 sm:gap-6">
             <StarRating stars={stars} maxStars={5} />
             {currentTransaction && (
               <>
                 <TransactionTimer transactionId={currentTransaction.id} />
-                <div className="text-sm text-gray-600">
+                <div className="rounded-full bg-secondary-deep/60 px-3 py-1 text-sm font-medium tabular-nums">
                   {currentTransaction.timeSlot}
                 </div>
               </>
             )}
           </div>
         </div>
+      </div>
+
+      {/* Truck paint job: teal flank ending in a coral wave */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full h-4">
+        <div className="wave-down absolute inset-x-0 top-1 h-3 text-primary-light" />
+        <div className="wave-down absolute inset-x-0 top-0 h-3 text-secondary" />
       </div>
     </header>
   );

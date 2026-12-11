@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { JournalRow } from './JournalRow';
+import { JournalRow, JOURNAL_GRID } from './JournalRow';
 import { BalanceIndicator } from './BalanceIndicator';
 import { ActionBar } from './ActionBar';
 import { useSimulationStore } from '@/store/useSimulationStore';
@@ -101,15 +101,17 @@ export const JournalTable: React.FC<JournalTableProps> = ({ transactionId }) => 
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-sm p-6">
-      <h3 className="text-lg font-semibold mb-4">Jouw Journaalpost</h3>
+    <div className="bamboo-frame-thin bg-paper shadow-board p-5 sm:p-6">
+      <h2 className="font-display text-[1.75rem] leading-tight text-secondary-deep mb-4">
+        Jouw journaalpost
+      </h2>
 
       <div className="space-y-3">
         {/* Column headers */}
-        <div className="grid grid-cols-12 gap-2 text-xs font-medium text-gray-600 px-2">
-          <div className="col-span-6">Rekening</div>
-          <div className="col-span-3 text-right">Debet</div>
-          <div className="col-span-3 text-right">Credit</div>
+        <div className={`${JOURNAL_GRID} hidden text-sm font-semibold text-gray-600 sm:grid`}>
+          <div className="px-2">Rekening</div>
+          <div className="px-2 text-right">Debet</div>
+          <div className="px-2 text-right">Credit</div>
         </div>
 
         {/* Rows */}
@@ -127,7 +129,7 @@ export const JournalTable: React.FC<JournalTableProps> = ({ transactionId }) => 
         {rows.length < MAX_JOURNAL_ROWS && (
           <button
             onClick={handleAddRow}
-            className="text-sm text-primary hover:text-primary-dark font-medium transition-colors mt-2"
+            className="mt-2 rounded-full px-3 py-1.5 text-sm font-semibold text-primary hover:bg-bulb/60 hover:text-primary-dark transition-colors"
           >
             + Regel toevoegen
           </button>
@@ -135,7 +137,7 @@ export const JournalTable: React.FC<JournalTableProps> = ({ transactionId }) => 
       </div>
 
       {/* Balance indicator */}
-      <div className="mt-6 pt-4 border-t">
+      <div className="mt-6 pt-4 border-t-2 border-dashed border-gray-200">
         <BalanceIndicator
           debitTotal={debitTotal}
           creditTotal={creditTotal}

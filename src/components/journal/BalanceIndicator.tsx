@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatCurrency } from '@/utils/formatters';
+import { JOURNAL_GRID } from './JournalRow';
 
 interface BalanceIndicatorProps {
   debitTotal: number;
@@ -15,29 +16,31 @@ export const BalanceIndicator: React.FC<BalanceIndicatorProps> = ({
   return (
     <div className="space-y-2">
       {/* Totals */}
-      <div className="grid grid-cols-12 gap-2 text-sm font-semibold">
-        <div className="col-span-6 text-right text-gray-700">Totaal</div>
-        <div className="col-span-3 text-right text-gray-900">
+      <div className={`${JOURNAL_GRID} text-sm font-semibold`}>
+        <div className="hidden text-right text-gray-700 sm:block">Totaal</div>
+        <div className="px-2 text-right text-ink tabular-nums">
+          <span className="block text-xs text-gray-600 sm:hidden">Totaal debet</span>
           {formatCurrency(debitTotal)}
         </div>
-        <div className="col-span-3 text-right text-gray-900">
+        <div className="px-2 text-right text-ink tabular-nums">
+          <span className="block text-xs text-gray-600 sm:hidden">Totaal credit</span>
           {formatCurrency(creditTotal)}
         </div>
       </div>
 
       {/* Balance indicator */}
       <div className="flex items-center justify-center gap-2 py-2">
-        <span className="text-2xl">⚖️</span>
+        <span className="text-2xl" aria-hidden="true">⚖️</span>
         {isBalanced && debitTotal > 0 ? (
-          <span className="text-success font-medium">
+          <span className="rounded-full bg-success/10 px-3 py-1 text-success font-semibold">
             In balans ✓
           </span>
         ) : debitTotal > 0 || creditTotal > 0 ? (
-          <span className="text-error font-medium">
+          <span className="rounded-full bg-error/10 px-3 py-1 text-error font-semibold">
             Niet in balans ✗
           </span>
         ) : (
-          <span className="text-gray-500">
+          <span className="text-gray-600">
             Vul bedragen in
           </span>
         )}
