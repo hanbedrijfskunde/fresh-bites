@@ -45,7 +45,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
 
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-base sm:text-sm">
         €
       </span>
       <input
@@ -54,7 +54,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         onChange={handleChange}
         onBlur={handleBlur}
         disabled={disabled}
-        className={`input w-full pl-7 text-sm text-right tabular-nums ${
+        className={`input w-full pl-7 text-base sm:text-sm text-right tabular-nums ${
           error ? 'input-error' : ''
         }`}
         placeholder="0,00"

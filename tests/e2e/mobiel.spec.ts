@@ -119,3 +119,41 @@ test('op een desktop blijven de documenten gelijk', async ({ page }) => {
     expect(m.maxWidth, `${naam}: max-width`).toBe(kassabon ? '450px' : '600px');
   }
 });
+
+/** De berekende lettergrootte van elk invoerveld en elke keuzelijst in de journaalpost. */
+async function veldletters(page: Page): Promise<string[]> {
+  const velden = page.locator('main input, main select');
+  await expect(velden.first()).toBeVisible();
+  return velden.evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize));
+}
+
+test('invoervelden zoomen niet in op een telefoon', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startDag(page);
+
+  // iOS Safari zoomt in op elk veld met een letter kleiner dan 16 px.
+  for (const grootte of await veldletters(page)) {
+    expect(parseFloat(grootte), 'lettergrootte van een invoerveld').toBeGreaterThanOrEqual(16);
+  }
+
+  // Het €-teken mag niet over een lang bedrag heen vallen.
+  const veld = page.locator('main input[inputmode="decimal"]').first();
+  await veld.fill('436,70');
+  const { euroRechts, tekstBegin } = await veld.evaluate((el) => {
+    const euro = el.previousElementSibling!.getBoundingClientRect();
+    const rand = el.getBoundingClientRect();
+    return {
+      euroRechts: euro.right,
+      tekstBegin: rand.left + parseFloat(getComputedStyle(el).paddingLeft),
+    };
+  });
+  expect(euroRechts, '€-teken eindigt vóór de tekst').toBeLessThanOrEqual(tekstBegin);
+});
+
+test('op een desktop houden invoervelden 14 px', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await startDag(page);
+  for (const grootte of await veldletters(page)) {
+    expect(grootte, 'lettergrootte van een invoerveld').toBe('14px');
+  }
+});
