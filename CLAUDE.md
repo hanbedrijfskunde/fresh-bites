@@ -220,20 +220,38 @@ progress.status = 'active';  // Won't trigger re-render!
 
 ## Design Guidelines
 
+### Look and feel: Hawaiian surf food truck
+The whole UI is derived from the truck artwork on the start screen
+(`src/assets/freshbites-truck-{960,1600,2560}.webp`; the original 2720 px JPEG is not in the repo,
+so use the 2560 px WebP as source for new sizes).
+- **Header** = the teal truck flank, ending in the coral wave of its paint job (`.wave-down`).
+- **Work surfaces** (start form, journal) = bamboo-framed menu boards (`.bamboo-frame`, `.bamboo-frame-thin`).
+- **Progress** = the string lights above the serving hatch (`ProgressBar.tsx`).
+- **Wordmark** = the marquee sign: cream letters, coral outline, teal shadow (`.wordmark`).
+- **Buttons** = pills with a hard bottom shadow that presses in (`.btn-*` in `globals.css`).
+
 ### Color Palette (Tailwind Config)
-- Primary: `#FF6B35` (orange) - FreshBites brand
-- Secondary: `#2D5A3D` (dark green)
-- Success: `#4CAF50` (green) - correct feedback
-- Error: `#F44336` (red) - incorrect feedback
-- Hint: `#2196F3` (blue) - hint messages
-- Warning: `#FF9800` (orange) - timer warnings
+All text colours pass WCAG AA (4.5:1) on white and on `paper`.
+- Primary: `#B9441F` (deep coral) - actions; `primary-light` `#EF7D52` is truck paint, decoration only
+- Secondary: `#1E7377` (lagoon teal) - structure; `secondary-deep` `#134A50` for dark surfaces
+- Success: `#2F7A3A` (palm) - correct feedback
+- Error: `#C2352A` (hibiscus) - incorrect feedback
+- Hint: `#2A6FB5` (ocean blue) - hint messages
+- Warning: `#E8902A` (mango) - timer warnings
+- Surfaces: `paper` `#FFF9EE`, `bulb` `#FFE4BC`, `bamboo` `#CFA052`, `lagoon-wash` `#DDF1EE`; text `ink` `#173A3E`
+- `gray-*` is redefined as a "driftwood" scale (wet sand → deep water), so gray utilities stay on-palette.
 
 Use Tailwind classes: `text-primary`, `bg-error`, `border-success`, etc.
+
+### Typography
+- `font-display`: **Leckerli One** (retro script like the truck sign), only for the wordmark and big titles. One weight: never add `font-bold`.
+- `font-sans`: **Rubik Variable** for all UI and amounts; use `tabular-nums` for money.
+- Both are self-hosted via `@fontsource` (imported in `main.tsx`), no Google Fonts request.
 
 ### UI Principles
 - **Familiar**: WhatsApp-like chat interface
 - **Focused**: One transaction at a time, no distractions
-- **Friendly**: Warm colors, emojis, informal tone (in Dutch)
+- **Friendly**: Beach palette, emojis, informal tone (in Dutch)
 - **Forgiving**: Errors are learning moments, max 3 attempts per transaction
 
 ### Characters (data/characters.ts)

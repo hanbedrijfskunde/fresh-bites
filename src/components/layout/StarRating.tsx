@@ -7,6 +7,7 @@ interface StarRatingProps {
   showCount?: boolean;
 }
 
+/** Stars inherit the surrounding text colour, so they work on the teal header and on paper. */
 export const StarRating: React.FC<StarRatingProps> = ({
   stars,
   maxStars = 5,
@@ -25,31 +26,26 @@ export const StarRating: React.FC<StarRatingProps> = ({
 
   return (
     <div className="flex items-center gap-2">
-      <div className={`flex ${sizeClasses[size]}`} role="img" aria-label={`${stars} van ${maxStars} sterren`}>
-        {/* Full stars */}
+      <div
+        className={`flex ${sizeClasses[size]}`}
+        role="img"
+        aria-label={`${stars} van ${maxStars} sterren`}
+      >
         {Array.from({ length: fullStars }).map((_, i) => (
-          <span key={`full-${i}`} className="text-yellow-400">
-            ⭐
-          </span>
+          <span key={`full-${i}`}>⭐</span>
         ))}
 
-        {/* Half star */}
-        {hasHalfStar && (
-          <span className="text-yellow-400">
-            ✨
-          </span>
-        )}
+        {hasHalfStar && <span>✨</span>}
 
-        {/* Empty stars */}
         {Array.from({ length: emptyStars }).map((_, i) => (
-          <span key={`empty-${i}`} className="text-gray-300">
+          <span key={`empty-${i}`} className="opacity-45">
             ☆
           </span>
         ))}
       </div>
 
       {showCount && (
-        <span className="text-sm font-medium text-gray-600">
+        <span className="text-sm font-semibold tabular-nums opacity-85">
           {stars.toFixed(1)} / {maxStars}
         </span>
       )}

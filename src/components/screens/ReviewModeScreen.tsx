@@ -18,10 +18,10 @@ export const ReviewModeScreen: React.FC = () => {
     return (
       <tr key={index} className="border-b border-gray-200">
         <td className="py-2 px-4 text-sm">{entry.account.name}</td>
-        <td className="py-2 px-4 text-right text-sm font-mono">
+        <td className="py-2 px-4 text-right text-sm tabular-nums">
           {entry.debit !== null ? formatCurrency(entry.debit) : '-'}
         </td>
-        <td className="py-2 px-4 text-right text-sm font-mono">
+        <td className="py-2 px-4 text-right text-sm tabular-nums">
           {entry.credit !== null ? formatCurrency(entry.credit) : '-'}
         </td>
       </tr>
@@ -38,20 +38,20 @@ export const ReviewModeScreen: React.FC = () => {
   const userTotals = progress.currentEntry.length > 0 ? calculateTotals(progress.currentEntry) : null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/10 to-secondary/10 p-4">
+    <main className="min-h-screen bg-gray-50 p-4">
       <div className="max-w-6xl mx-auto py-8">
         {/* Header */}
-        <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
+        <div className="relative bg-secondary text-bulb rounded-[1.75rem] p-6 mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
             <div>
-              <h1 className="text-3xl font-bold text-primary">📋 Journaalposten overzicht</h1>
-              <p className="text-gray-600 mt-1">
+              <h1 className="font-display text-[2.25rem] leading-tight text-bulb">Journaalposten overzicht</h1>
+              <p className="text-bulb/85 mt-1">
                 Bekijk alle transacties en vergelijk jouw antwoorden met de correcte oplossing
               </p>
             </div>
             <button
               onClick={() => goToScreen('end')}
-              className="btn btn-secondary"
+              className="btn bg-bulb text-secondary-deep hover:bg-white [--btn-edge:#0c3237] focus-visible:outline-bulb"
             >
               ← Terug naar resultaten
             </button>
@@ -68,12 +68,13 @@ export const ReviewModeScreen: React.FC = () => {
                 <button
                   key={transaction.id}
                   onClick={() => setSelectedTransactionIndex(index)}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-all ${
+                  aria-pressed={isSelected}
+                  className={`px-4 py-2 rounded-full font-semibold transition-colors focus-visible:outline-bulb ${
                     isSelected
-                      ? 'bg-primary text-white shadow-md scale-105'
+                      ? 'bg-primary-light text-ink ring-2 ring-bulb'
                       : isCorrect
-                      ? 'bg-success/20 text-success hover:bg-success/30'
-                      : 'bg-error/20 text-error hover:bg-error/30'
+                      ? 'bg-white text-success hover:bg-bulb'
+                      : 'bg-white text-error hover:bg-bulb'
                   }`}
                 >
                   Transactie {index + 1}
@@ -89,17 +90,17 @@ export const ReviewModeScreen: React.FC = () => {
           {/* Left column: Transaction info */}
           <div className="space-y-6">
             {/* Message */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+            <div className="bg-paper rounded-[1.5rem] ring-1 ring-gray-200 p-6">
+              <h2 className="text-xl font-semibold text-secondary-deep mb-4 flex items-center gap-2">
                 <span>{selectedTransaction.sender.avatar}</span>
                 <span>Bericht van {selectedTransaction.sender.name}</span>
               </h2>
-              <div className="bg-gray-50 rounded-lg p-4 mb-4">
-                <p className="text-gray-800">{selectedTransaction.message}</p>
-                <p className="text-sm text-gray-500 mt-2">⏰ {selectedTransaction.timeSlot}</p>
+              <div className="lagoon-wallpaper rounded-2xl rounded-tl-md p-4 mb-4">
+                <p className="text-ink">{selectedTransaction.message}</p>
+                <p className="text-sm text-gray-600 mt-2 tabular-nums">⏰ {selectedTransaction.timeSlot}</p>
               </div>
               {selectedTransaction.attachment && (
-                <div className="bg-hint/10 border border-hint/30 rounded-lg p-3">
+                <div className="bg-hint/10 border border-hint/30 rounded-xl p-3">
                   <p className="text-sm text-hint font-semibold">
                     📎 {selectedTransaction.attachment.filename}
                   </p>
@@ -108,16 +109,16 @@ export const ReviewModeScreen: React.FC = () => {
             </div>
 
             {/* Performance stats */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-lg font-semibold mb-4">📊 Jouw prestatie</h3>
+            <div className="bg-paper rounded-[1.5rem] ring-1 ring-gray-200 p-6">
+              <h3 className="text-lg font-semibold text-secondary-deep mb-4">📊 Jouw prestatie</h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-sm text-gray-600">Pogingen:</p>
-                  <p className="text-2xl font-bold text-gray-900">{progress.attempts}</p>
+                  <p className="text-2xl font-bold text-ink tabular-nums">{progress.attempts}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">Hints gebruikt:</p>
-                  <p className="text-2xl font-bold text-gray-900">{progress.hintsUsed}</p>
+                  <p className="text-2xl font-bold text-ink tabular-nums">{progress.hintsUsed}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">Status:</p>
@@ -127,7 +128,7 @@ export const ReviewModeScreen: React.FC = () => {
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">Sterren verdiend:</p>
-                  <p className="text-2xl font-bold text-yellow-500">
+                  <p className="text-2xl font-bold text-ink tabular-nums">
                     ⭐ {progress.starsEarned.toFixed(1)}
                   </p>
                 </div>
@@ -138,8 +139,8 @@ export const ReviewModeScreen: React.FC = () => {
           {/* Right column: Journal entries comparison */}
           <div className="space-y-6">
             {/* User's answer */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <div className="bg-paper rounded-[1.5rem] ring-1 ring-gray-200 p-6">
+              <h3 className="text-lg font-semibold text-secondary-deep mb-4 flex items-center gap-2">
                 <span className={progress.isCorrect ? 'text-success' : 'text-error'}>
                   {progress.isCorrect ? '✓' : '✗'}
                 </span>
@@ -148,7 +149,7 @@ export const ReviewModeScreen: React.FC = () => {
               {progress.currentEntry.length > 0 ? (
                 <>
                   <table className="w-full">
-                    <thead className="bg-gray-50">
+                    <thead className="bg-gray-100">
                       <tr>
                         <th className="py-2 px-4 text-left text-sm font-semibold text-gray-700">
                           Rekening
@@ -168,10 +169,10 @@ export const ReviewModeScreen: React.FC = () => {
                       <tfoot className="bg-gray-100 font-semibold">
                         <tr>
                           <td className="py-2 px-4 text-sm">Totaal</td>
-                          <td className="py-2 px-4 text-right text-sm font-mono">
+                          <td className="py-2 px-4 text-right text-sm tabular-nums">
                             {formatCurrency(userTotals.debitTotal)}
                           </td>
-                          <td className="py-2 px-4 text-right text-sm font-mono">
+                          <td className="py-2 px-4 text-right text-sm tabular-nums">
                             {formatCurrency(userTotals.creditTotal)}
                           </td>
                         </tr>
@@ -195,13 +196,13 @@ export const ReviewModeScreen: React.FC = () => {
                   </table>
                 </>
               ) : (
-                <p className="text-gray-500 italic">Geen antwoord ingediend</p>
+                <p className="text-gray-600 italic">Geen antwoord ingediend</p>
               )}
             </div>
 
             {/* Correct answer */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <div className="bg-paper rounded-[1.5rem] ring-1 ring-gray-200 p-6">
+              <h3 className="text-lg font-semibold text-secondary-deep mb-4 flex items-center gap-2">
                 <span className="text-success">✓</span>
                 Correcte oplossing
               </h3>
@@ -227,10 +228,10 @@ export const ReviewModeScreen: React.FC = () => {
                 <tfoot className="bg-success/20 font-semibold">
                   <tr>
                     <td className="py-2 px-4 text-sm">Totaal</td>
-                    <td className="py-2 px-4 text-right text-sm font-mono">
+                    <td className="py-2 px-4 text-right text-sm tabular-nums">
                       {formatCurrency(correctTotals.debitTotal)}
                     </td>
-                    <td className="py-2 px-4 text-right text-sm font-mono">
+                    <td className="py-2 px-4 text-right text-sm tabular-nums">
                       {formatCurrency(correctTotals.creditTotal)}
                     </td>
                   </tr>
@@ -247,12 +248,12 @@ export const ReviewModeScreen: React.FC = () => {
         </div>
 
         {/* Navigation footer */}
-        <div className="bg-white rounded-xl shadow-lg p-6 mt-6">
+        <div className="bg-paper rounded-[1.5rem] ring-1 ring-gray-200 p-6 mt-6">
           <div className="flex items-center justify-between">
             <button
               onClick={() => setSelectedTransactionIndex(Math.max(0, selectedTransactionIndex - 1))}
               disabled={selectedTransactionIndex === 0}
-              className="btn btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn btn-secondary"
             >
               ← Vorige
             </button>
@@ -266,13 +267,13 @@ export const ReviewModeScreen: React.FC = () => {
                 )
               }
               disabled={selectedTransactionIndex === simulation.transactions.length - 1}
-              className="btn btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn btn-secondary"
             >
               Volgende →
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };

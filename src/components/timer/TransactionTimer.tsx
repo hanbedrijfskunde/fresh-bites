@@ -43,15 +43,15 @@ export const TransactionTimer: React.FC<TransactionTimerProps> = ({ transactionI
 
   return (
     <div
-      className={`flex items-center gap-2 font-mono transition-colors duration-300 ${
-        isWarning ? 'text-red-600 animate-pulse' : 'text-gray-600'
+      className={`flex items-center gap-1.5 rounded-full px-3 py-1 tabular-nums transition-colors duration-300 ${
+        isWarning ? 'bg-error text-white animate-pulse' : 'bg-secondary-deep/60'
       }`}
       role="timer"
       aria-live="polite"
       aria-label={`Resterende tijd: ${formatTime(remaining)}`}
     >
-      <span className="text-xl">⏱️</span>
-      <span className="font-semibold text-lg">{formatTime(remaining)}</span>
+      <span className="text-lg" aria-hidden="true">⏱️</span>
+      <span className="font-semibold text-base">{formatTime(remaining)}</span>
     </div>
   );
 };

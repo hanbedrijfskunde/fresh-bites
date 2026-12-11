@@ -42,7 +42,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   };
 
   return (
-    <div className="flex items-center justify-between pt-4 border-t mt-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t-2 border-dashed border-gray-200 mt-4">
       {/* Left side - Hint button */}
       <div className="flex items-center gap-4">
         <button
@@ -54,7 +54,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
         </button>
 
         {progress && progress.hintsViewed.length > 0 && (
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-gray-600">
             {progress.hintsViewed.length} hint(s) gebruikt (-{progress.hintsViewed.length * 0.25} ⭐)
           </span>
         )}

@@ -1,13 +1,38 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSimulationStore } from '@/store/useSimulationStore';
+import truck960 from '@/assets/freshbites-truck-960.webp';
+import truck1600 from '@/assets/freshbites-truck-1600.webp';
+import truck2560 from '@/assets/freshbites-truck-2560.webp';
+
+const TRUCK_SRCSET = `${truck960} 960w, ${truck1600} 1600w, ${truck2560} 2560w`;
+
+// React 18 does not know the camelCase prop yet; pass the HTML attribute as-is.
+const HIGH_PRIORITY = { fetchpriority: 'high' } as Record<string, string>;
+
+const FACTS = [
+  { icon: '📊', text: '5 transacties verspreid over één werkdag' },
+  { icon: '⭐', text: 'Verdien tot 5 sterren op basis van je prestaties' },
+  { icon: '💡', text: 'Gebruik hints als je vastzit (kost wel sterren!)' },
+];
 
 export const WelcomeScreen: React.FC = () => {
   const [userId, setUserId] = useState('');
+  const [showError, setShowError] = useState(false);
   const { initializeSimulation, goToScreen } = useSimulationStore();
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleStart = () => {
+  // Focus the name field only where it is already in view (board over the photo).
+  // On smaller screens autofocus would scroll the photo away.
+  useEffect(() => {
+    if (window.matchMedia('(min-width: 1280px)').matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const handleStart = (e: React.FormEvent) => {
+    e.preventDefault();
     if (!userId.trim()) {
-      alert('Vul eerst je voornaam in');
+      setShowError(true);
       return;
     }
 
@@ -16,67 +41,81 @@ export const WelcomeScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/10 to-secondary/10 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 md:p-12 max-w-2xl w-full animate-slide-in">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="text-6xl mb-4">🚚</div>
-          <h1 className="text-4xl font-bold text-primary mb-2">FreshBites</h1>
-          <p className="text-xl text-gray-600">Een Dag als Boekhouder</p>
-        </div>
+    <main className="relative min-h-[100svh] bg-paper xl:flex xl:items-center">
+      {/* The truck: banner on small screens, full scene behind the board from xl up. */}
+      <img
+        src={truck1600}
+        srcSet={TRUCK_SRCSET}
+        sizes="100vw"
+        width={2560}
+        height={1440}
+        alt="De FreshBites-foodtruck aan het strand. Twee medewerkers staan achter het loket, onder een rieten dak met lichtjes."
+        {...HIGH_PRIORITY}
+        className="block h-[44svh] min-h-[240px] w-full object-cover object-[50%_30%] sm:h-[56svh] xl:absolute xl:inset-0 xl:h-full xl:min-h-0 xl:object-[72%_40%]"
+      />
 
-        {/* Introduction */}
-        <div className="bg-gray-50 rounded-lg p-6 mb-8">
-          <h2 className="text-lg font-semibold mb-3">Welkom!</h2>
-          <p className="text-gray-700 mb-3">
-            Vandaag ben jij de boekhouder van FreshBites, een foodtruck die verse broodjes en
-            salades verkoopt. Je krijgt gedurende de dag verschillende berichten van collega's met
-            transacties die je correct moet journaliseren.
+      {/* Menu board: a paper sheet with a wave edge on small screens, a bamboo board on xl. */}
+      <section className="relative bg-paper px-6 pb-10 pt-4 sm:px-10 xl:my-8 xl:ml-[clamp(1.5rem,3vw,5rem)] xl:w-[25rem] xl:px-8 xl:py-7 xl:bamboo-frame xl:shadow-board xl:animate-board-in">
+        <div aria-hidden="true" className="wave-up absolute inset-x-0 -top-3 h-3 text-paper xl:hidden" />
+
+        <div className="mx-auto max-w-xl xl:max-w-none">
+          <h1 className="font-display text-[2.25rem] leading-[1.1] text-secondary-deep sm:text-[2.6rem] xl:text-[2.4rem]">
+            <span className="sr-only">FreshBites: </span>Een dag als boekhouder
+          </h1>
+
+          <p className="mt-4 leading-relaxed text-gray-700 xl:mt-3">
+            Welkom! Vandaag ben jij de boekhouder van FreshBites, een foodtruck die verse broodjes
+            en salades verkoopt. Je krijgt gedurende de dag verschillende berichten van collega's
+            met transacties die je correct moet journaliseren.
           </p>
-          <ul className="space-y-2 text-gray-700">
-            <li className="flex items-start">
-              <span className="mr-2">📊</span>
-              <span>5 transacties verspreid over één werkdag</span>
-            </li>
-            <li className="flex items-start">
-              <span className="mr-2">⭐</span>
-              <span>Verdien tot 5 sterren op basis van je prestaties</span>
-            </li>
-            <li className="flex items-start">
-              <span className="mr-2">💡</span>
-              <span>Gebruik hints als je vastzit (kost wel sterren!)</span>
-            </li>
-          </ul>
-        </div>
 
-        {/* Form */}
-        <div className="space-y-4 mb-8">
-          <div>
-            <label htmlFor="userId" className="block text-sm font-medium text-gray-700 mb-2">
+          <ul className="mt-5 space-y-2.5 text-gray-700 xl:mt-4 xl:space-y-2">
+            {FACTS.map((fact) => (
+              <li key={fact.text} className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-bulb text-base"
+                >
+                  {fact.icon}
+                </span>
+                <span>{fact.text}</span>
+              </li>
+            ))}
+          </ul>
+
+          <form onSubmit={handleStart} noValidate className="mt-7 xl:mt-5">
+            <label htmlFor="userId" className="block text-sm font-semibold text-gray-700">
               Voornaam
             </label>
             <input
               type="text"
               id="userId"
               value={userId}
-              onChange={(e) => setUserId(e.target.value)}
-              className="input w-full"
+              onChange={(e) => {
+                setUserId(e.target.value);
+                if (showError) setShowError(false);
+              }}
+              className={`input mt-2 w-full text-lg ${showError ? 'input-error' : ''}`}
               placeholder="bijv. Jan"
-              autoFocus
+              autoComplete="given-name"
+              aria-invalid={showError}
+              aria-describedby={showError ? 'userId-error' : undefined}
+              ref={inputRef}
             />
-          </div>
-        </div>
+            {showError && (
+              <p id="userId-error" role="alert" className="mt-2 text-sm font-medium text-error">
+                Vul eerst je voornaam in.
+              </p>
+            )}
 
-        {/* Start Button */}
-        <button onClick={handleStart} className="btn btn-primary w-full py-3 text-lg">
-          Start dag
-        </button>
+            <button type="submit" className="btn btn-primary mt-5 w-full py-3.5 text-lg">
+              Start dag
+            </button>
+          </form>
 
-        {/* Footer */}
-        <div className="mt-6 text-center text-sm text-gray-500">
-          <p>Veel succes!</p>
+          <p className="mt-4 text-center text-sm text-gray-600">Veel succes! 🤙</p>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 };
