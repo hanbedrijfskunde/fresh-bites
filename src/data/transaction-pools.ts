@@ -220,7 +220,7 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         hints: [
           {
             level: 1,
-            text: 'Huur is een kostensoort. Kosten gaan altijd in de debet. Hoe betaal je?',
+            text: 'Huur is een kostensoort. Kosten staan altijd debet. Hoe betaal je?',
           },
           {
             level: 2,
@@ -234,7 +234,7 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         feedbackCorrect: {
           message: 'Goed geboekt!',
           characterQuote:
-            'Kosten gaan altijd in de debet. Je bankrekening (actief) neemt af, dus credit.',
+            'Kosten staan altijd debet. Je bankrekening (actief) neemt af, dus credit.',
         },
         feedbackIncorrect: {
           message: 'Let op de aard van de rekeningen.',
