@@ -42,7 +42,7 @@ export class ValidationEngine {
     if (!isBalanced) {
       errors.push({
         type: 'NOT_BALANCED',
-        message: `Debet (€${debitTotal.toFixed(2)}) is niet gelijk aan credit (€${creditTotal.toFixed(2)}).`,
+        message: `Debet (${formatCurrency(debitTotal)}) is niet gelijk aan credit (${formatCurrency(creditTotal)}).`,
       });
     }
 
@@ -153,33 +153,39 @@ export class ValidationEngine {
       }
     }
 
-    // Analyze remaining unmatched entries
-    for (const userRow of unmatchedUser) {
+    // Elke resterende regel telt maar op één manier mee: als foute regel
+    // (gekoppeld aan een verwachte regel), als ontbrekend of als overbodig.
+
+    // 1. Juiste rekening, fout bedrag of verkeerde kant
+    for (let i = unmatchedUser.length - 1; i >= 0; i--) {
+      const userRow = unmatchedUser[i];
+      const index = unmatchedCorrect.findIndex((c) => c.account.id === userRow.account.id);
+      if (index === -1) continue;
+
+      const expected = unmatchedCorrect[index];
       const issues: string[] = [];
-      let closestMatch: JournalEntry | undefined;
-
-      // Try to find what's wrong
-      const accountMatch = unmatchedCorrect.find((c) => c.account.id === userRow.account.id);
-      if (accountMatch) {
-        closestMatch = accountMatch;
-        if (Math.abs((userRow.debit || 0) - (accountMatch.debit || 0)) >= 0.01) {
-          issues.push('Verkeerd debetbedrag');
-        }
-        if (Math.abs((userRow.credit || 0) - (accountMatch.credit || 0)) >= 0.01) {
-          issues.push('Verkeerd creditbedrag');
-        }
-      } else {
-        issues.push('Verkeerde rekening');
+      if (Math.abs((userRow.debit || 0) - (expected.debit || 0)) >= 0.01) {
+        issues.push('Verkeerd debetbedrag');
       }
+      if (Math.abs((userRow.credit || 0) - (expected.credit || 0)) >= 0.01) {
+        issues.push('Verkeerd creditbedrag');
+      }
+      matches.push({ userEntry: userRow, expectedEntry: expected, isCorrect: false, issues });
+      unmatchedCorrect.splice(index, 1);
+      unmatchedUser.splice(i, 1);
+    }
 
+    // 2. Verkeerde rekening: koppel aan een nog openstaande verwachte regel
+    while (unmatchedUser.length > 0 && unmatchedCorrect.length > 0) {
       matches.push({
-        userEntry: userRow,
-        expectedEntry: closestMatch,
+        userEntry: unmatchedUser.shift()!,
+        expectedEntry: unmatchedCorrect.shift()!,
         isCorrect: false,
-        issues,
+        issues: ['Verkeerde rekening'],
       });
     }
 
+    // 3. Wat overblijft is ontbrekend (verwacht) of overbodig (ingevuld)
     return {
       matches,
       missingEntries: unmatchedCorrect,

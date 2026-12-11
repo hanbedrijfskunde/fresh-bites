@@ -148,16 +148,38 @@ export const buildWholesaleReceipt = (vat: VatBreakdown): DocumentData => {
   };
 };
 
-export const generateWholesaleReceipt = (vat: VatBreakdown, date: Date): string => {
-  const doc = buildWholesaleReceipt(vat);
+export const generateWholesaleReceipt = (vat: VatBreakdown, date: Date): string =>
+  renderReceipt(buildWholesaleReceipt(vat), date, {
+    shop: 'Groothandel De Vers',
+    color: '#2D5A3D',
+    address: 'Kerkstraat 42, 1017 GM Amsterdam',
+    registration: 'KvK: 12345678 | BTW: NL123456789B01',
+    thanks: 'Bedankt voor uw aankoop!',
+    website: 'www.groothandeldevers.nl',
+  });
+
+/** Kassabon: artikelen incl. BTW, totaal, BTW-specificatie, contant betaald. */
+const renderReceipt = (
+  doc: DocumentData,
+  date: Date,
+  shop: {
+    shop: string;
+    color: string;
+    address: string;
+    registration: string;
+    thanks: string;
+    website: string;
+  }
+): string => {
+  const { vat } = doc;
   const receiptNumber = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
 
   return `
     <div style="font-family: 'Courier New', monospace; padding: 30px; max-width: 450px; margin: 0 auto; background: white; border: 2px solid #333; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
       <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px dashed #999; padding-bottom: 15px;">
-        <h2 style="margin: 0; font-size: 24px; color: #2D5A3D;">Groothandel De Vers</h2>
-        <p style="margin: 5px 0; font-size: 13px; color: #666;">Kerkstraat 42, 1017 GM Amsterdam</p>
-        <p style="margin: 5px 0; font-size: 13px; color: #666;">KvK: 12345678 | BTW: NL123456789B01</p>
+        <h2 style="margin: 0; font-size: 24px; color: ${shop.color};">${shop.shop}</h2>
+        <p style="margin: 5px 0; font-size: 13px; color: #666;">${shop.address}</p>
+        <p style="margin: 5px 0; font-size: 13px; color: #666;">${shop.registration}</p>
       </div>
 
       <div style="margin-bottom: 15px;">
@@ -178,8 +200,12 @@ export const generateWholesaleReceipt = (vat: VatBreakdown, date: Date): string 
             .map(
               (l) => `
             <tr>
-              <td style="padding: 8px 0;">${l.description}</td>
-              <td style="text-align: right; padding: 8px 0;">${formatCurrency(l.total)}</td>
+              <td style="padding: 8px 0;">${
+                l.quantity === 1
+                  ? l.description
+                  : `${formatQuantity(l)} × ${l.description}<br/><span style="font-size: 11px; color: #666;">à ${formatCurrency(l.unitPrice)}</span>`
+              }</td>
+              <td style="text-align: right; padding: 8px 0; vertical-align: top;">${formatCurrency(l.total)}</td>
             </tr>`
             )
             .join('')}
@@ -215,8 +241,120 @@ export const generateWholesaleReceipt = (vat: VatBreakdown, date: Date): string 
 
       <div style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed #999;">
         <p style="text-align: center; font-size: 12px; color: #666; margin: 5px 0;">Contante betaling</p>
-        <p style="text-align: center; font-size: 14px; font-weight: bold; margin: 10px 0;">Bedankt voor uw aankoop!</p>
-        <p style="text-align: center; font-size: 11px; color: #999; margin: 5px 0;">www.groothandeldevers.nl</p>
+        <p style="text-align: center; font-size: 14px; font-weight: bold; margin: 10px 0;">${shop.thanks}</p>
+        <p style="text-align: center; font-size: 11px; color: #999; margin: 5px 0;">${shop.website}</p>
+      </div>
+    </div>
+  `;
+};
+
+// ---------------------------------------------------------------------------
+// Pool B2: kassabon FreshBites, contante verkoop (bedragen incl. 9% BTW)
+// ---------------------------------------------------------------------------
+
+const SANDWICH_CENTS = 750;
+const SALAD_CENTS = 1000;
+const DRINK_CENTS = 250;
+
+export const buildCashSaleReceipt = (vat: VatBreakdown): DocumentData => {
+  const totalCents = toCents(vat.incl);
+  const sandwiches = Math.floor((totalCents * 0.5) / SANDWICH_CENTS);
+  const salads = Math.floor((totalCents * 0.3) / SALAD_CENTS);
+  const drinksCents = totalCents - sandwiches * SANDWICH_CENTS - salads * SALAD_CENTS;
+
+  // Drankjes vullen het totaal aan; dat lukt alleen bij een veelvoud van € 2,50
+  if (drinksCents % DRINK_CENTS !== 0) {
+    throw new Error(`Kassabon FreshBites: ${formatCurrency(vat.incl)} is geen veelvoud van € 2,50`);
+  }
+
+  return {
+    vat,
+    pricesIncludeVat: true,
+    lines: [
+      line('Broodje gezond', sandwiches, SANDWICH_CENTS),
+      line('Saladebowl', salads, SALAD_CENTS),
+      line('Fris, koffie of thee', drinksCents / DRINK_CENTS, DRINK_CENTS),
+    ],
+  };
+};
+
+export const generateCashSaleReceipt = (vat: VatBreakdown, date: Date): string =>
+  renderReceipt(buildCashSaleReceipt(vat), date, {
+    shop: 'FreshBites',
+    color: '#FF6B35',
+    address: 'Food truck · Marktplein Amsterdam',
+    registration: 'KvK: 76543210 | BTW: NL765432109B01',
+    thanks: 'Eet smakelijk!',
+    website: 'www.freshbites.nl',
+  });
+
+// ---------------------------------------------------------------------------
+// Pool C3: factuur software-abonnement, automatische incasso (incl. 21% BTW)
+// ---------------------------------------------------------------------------
+
+export const buildSoftwareInvoice = (vat: VatBreakdown): DocumentData => ({
+  vat,
+  pricesIncludeVat: false,
+  lines: [
+    line('Boekhoudwolk Pro', 1, toCents(vat.excl), {
+      detail: 'Maandabonnement boekhoudprogramma, 1 gebruiker',
+    }),
+  ],
+});
+
+export const generateSoftwareInvoice = (vat: VatBreakdown, date: Date): string => {
+  const doc = buildSoftwareInvoice(vat);
+  const invoiceNumber = `BW-${formatDate(date, 'yyyyMM')}-${Math.floor(Math.random() * 100000)
+    .toString()
+    .padStart(5, '0')}`;
+  const period = date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+
+  return `
+    <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
+        <div>
+          <h1 style="margin: 0; font-size: 28px; color: #5c6bc0;">Boekhoudwolk</h1>
+          <p style="margin: 5px 0; font-size: 13px; color: #666;">Online boekhouden voor ondernemers</p>
+        </div>
+        <div style="text-align: right;">
+          <p style="margin: 2px 0; font-size: 12px;">Cloudweg 12</p>
+          <p style="margin: 2px 0; font-size: 12px;">3542 AB Utrecht</p>
+          <p style="margin: 2px 0; font-size: 12px;">KvK: 44556677</p>
+          <p style="margin: 2px 0; font-size: 12px;">BTW: NL445566778B01</p>
+        </div>
+      </div>
+
+      <div style="background: #e8eaf6; padding: 15px; margin-bottom: 25px; border-left: 4px solid #5c6bc0;">
+        <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #333;">FACTUUR</h2>
+        <div style="display: flex; justify-content: space-between;">
+          <div>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurnr:</strong> ${invoiceNumber}</p>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Datum:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Periode:</strong> ${period}</p>
+          </div>
+          <div>
+            <p style="margin: 3px 0; font-size: 13px;"><strong>Klant:</strong></p>
+            <p style="margin: 3px 0; font-size: 13px;">FreshBites Food Truck</p>
+            <p style="margin: 3px 0; font-size: 13px;">Foodtrucklaan 1, Amsterdam</p>
+          </div>
+        </div>
+      </div>
+
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
+        ${renderTableHead('#5c6bc0')}
+        <tbody>
+          ${renderLineRows(doc.lines)}
+          ${renderVatRows(vat, 'TOTAAL', '#5c6bc0', '#e8eaf6')}
+        </tbody>
+      </table>
+
+      <div style="background: #e8f5e9; padding: 15px; border-left: 4px solid #4CAF50; margin-bottom: 20px;">
+        <p style="margin: 0 0 5px 0; font-size: 13px;"><strong>Automatische incasso</strong></p>
+        <p style="margin: 0; font-size: 12px; color: #666;">Het totaalbedrag van ${formatCurrency(vat.incl)} wordt op ${formatDate(date, 'dd-MM-yyyy')} automatisch afgeschreven van uw zakelijke rekening. U hoeft niets te doen.</p>
+      </div>
+
+      <div style="text-align: center; padding-top: 20px; border-top: 1px solid #ddd;">
+        <p style="margin: 3px 0; font-size: 11px; color: #999;">Boekhoudwolk B.V. | Cloudweg 12, Utrecht | KvK 44556677 | BTW NL445566778B01</p>
       </div>
     </div>
   `;

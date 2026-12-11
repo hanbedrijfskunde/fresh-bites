@@ -90,6 +90,11 @@ export interface TransactionTemplate {
   // BTW: tarief en of {amount} excl. of incl. BTW is. Formules en hints kunnen
   // dan {excl}, {btw}, {incl} en {rest} (= incl - partial) gebruiken.
   vat?: { rate: VatRate; basis: VatBasis };
+
+  // Betaling van een factuur uit een eerder tijdslot. Staat die factuur in de
+  // simulatie, dan is {amount} het factuurtotaal incl. BTW en wordt dit bericht
+  // gebruikt; anders messageTemplate met een eigen bedrag.
+  paysInvoiceOf?: { templateId: string; messageTemplate: string };
 }
 
 export interface TransactionPool {

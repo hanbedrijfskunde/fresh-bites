@@ -7,6 +7,8 @@ const KAS: Account = { id: 'kas', name: 'Kas', type: 'activa', category: 'debit'
 const BANK: Account = { id: 'bank', name: 'Bank', type: 'activa', category: 'debit' };
 const VOORRAAD: Account = { id: 'voorraad', name: 'Voorraad', type: 'activa', category: 'debit' };
 const OMZET: Account = { id: 'omzet', name: 'Omzet', type: 'opbrengsten', category: 'credit' };
+const CREDITEUREN: Account = { id: 'crediteuren', name: 'Crediteuren', type: 'passiva', category: 'credit' };
+const BTW: Account = { id: 'te_verrekenen_btw', name: 'Te verrekenen BTW', type: 'passiva', category: 'credit' };
 
 describe('ValidationEngine', () => {
   const validator = new ValidationEngine();
@@ -125,6 +127,58 @@ describe('ValidationEngine', () => {
       expect(result.errors).toContainEqual(
         expect.objectContaining({ type: 'INCORRECT_ENTRY' })
       );
+    });
+
+    it('juiste rekeningen met foute bedragen tellen alleen als "niet correct", niet ook als gemist of te veel', () => {
+      const userEntry: JournalEntry[] = [
+        { account: VOORRAAD, debit: 490, credit: null },
+        { account: BTW, debit: 44.1, credit: null },
+        { account: CREDITEUREN, debit: null, credit: 534.1 },
+      ];
+      const correctAnswer: JournalEntry[] = [
+        { account: VOORRAAD, debit: 500, credit: null },
+        { account: BTW, debit: 45, credit: null },
+        { account: CREDITEUREN, debit: null, credit: 545 },
+      ];
+
+      const result = validator.validate(userEntry, correctAnswer);
+      expect(result.errors.map((e) => e.type)).toEqual(['INCORRECT_ENTRY']);
+      expect(result.errors[0].message).toBe('3 regel(s) zijn niet correct.');
+    });
+
+    it('een vergeten BTW-regel telt als gemist, de foute regel als niet correct', () => {
+      const userEntry: JournalEntry[] = [
+        { account: VOORRAAD, debit: 500, credit: null },
+        { account: CREDITEUREN, debit: null, credit: 500 },
+      ];
+      const correctAnswer: JournalEntry[] = [
+        { account: VOORRAAD, debit: 500, credit: null },
+        { account: BTW, debit: 45, credit: null },
+        { account: CREDITEUREN, debit: null, credit: 545 },
+      ];
+
+      const result = validator.validate(userEntry, correctAnswer);
+      const types = result.errors.map((e) => e.type);
+      expect(types).toContain('MISSING_ENTRY');
+      expect(types).toContain('INCORRECT_ENTRY');
+      expect(types).not.toContain('EXTRA_ENTRIES');
+      expect(result.errors.find((e) => e.type === 'MISSING_ENTRY')!.message).toContain('1 regel');
+    });
+
+    it('een overbodige regel telt alleen als te veel', () => {
+      const userEntry: JournalEntry[] = [
+        { account: VOORRAAD, debit: 100, credit: null },
+        { account: KAS, debit: null, credit: 100 },
+        { account: BANK, debit: 50, credit: null },
+        { account: OMZET, debit: null, credit: 50 },
+      ];
+      const correctAnswer: JournalEntry[] = [
+        { account: VOORRAAD, debit: 100, credit: null },
+        { account: KAS, debit: null, credit: 100 },
+      ];
+
+      const result = validator.validate(userEntry, correctAnswer);
+      expect(result.errors.map((e) => e.type)).toEqual(['EXTRA_ENTRIES']);
     });
 
     it('should detect swapped debit/credit', () => {

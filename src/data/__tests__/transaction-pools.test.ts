@@ -4,7 +4,7 @@ import { TRANSACTION_POOLS } from '../transaction-pools';
 import { ACCOUNTS } from '../accounts';
 import { DEFAULT_CONFIG } from '@/utils/constants';
 import { formatCurrency } from '@/utils/formatters';
-import { calculateVat } from '@/utils/vat';
+import { isVatConsistent } from '@/utils/vat';
 import type { GeneratedTransaction, TransactionPool, TransactionTemplate } from '@/types';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => `seed-${i}`);
@@ -31,6 +31,9 @@ const amountsOf = (tx: GeneratedTransaction) =>
 
 const dutch = (amount: number) =>
   amount.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Zo staat een bedrag in een chatbericht: €450 of €490,50 */
+const chat = (amount: number) => (Number.isInteger(amount) ? String(amount) : dutch(amount));
 
 describe('rekeningschema', () => {
   it('bevat de rekening "Te verrekenen BTW"', () => {
@@ -82,17 +85,24 @@ describe.each(ALL_TEMPLATES.map((t) => [t.id, t] as const))('%s', (_id, template
 
 describe.each(VAT_TEMPLATES.map((t) => [t.id, t] as const))('BTW in %s', (_id, template) => {
   const transactions = generateMany(template);
-  const isSale = template.vat!.basis === 'excl' && template.poolId === 'pool_b';
+  const isSale = template.correctAnswerTemplate.some((e) => e.account.id === 'omzet');
 
-  it('"BTW x% over excl" klopt ook vooruit gerekend, voor elk bedrag in het bereik', () => {
+  it('"BTW x% over excl" klopt ook vooruit gerekend', () => {
     // Een student controleert: excl × tarief = BTW. Bij terugrekenen uit een
     // incl.-bedrag kan dat door afronding 1 cent afwijken; dat mag niet.
-    const { min, max, step } = template.amountRange;
-    for (let amount = min; amount <= max; amount += step) {
-      const vat = calculateVat(amount, template.vat!.rate, template.vat!.basis);
-      const forward = Math.round((Math.round(vat.excl * 100) * vat.rate) / 100);
-      expect(forward, `bedrag ${amount}`).toBe(Math.round(vat.btw * 100));
+    for (const tx of transactions) {
+      const forward = Math.round((Math.round(tx.vat!.excl * 100) * tx.vat!.rate) / 100);
+      expect(forward, tx.message).toBe(Math.round(tx.vat!.btw * 100));
     }
+  });
+
+  it('het bedragbereik heeft genoeg bruikbare bedragen voor variatie', () => {
+    const { min, max, step } = template.amountRange;
+    let usable = 0;
+    for (let amount = min; amount <= max; amount += step) {
+      if (isVatConsistent(amount, template.vat!.rate, template.vat!.basis)) usable++;
+    }
+    expect(usable).toBeGreaterThanOrEqual(4);
   });
 
   it('boekt de BTW op "Te verrekenen BTW" aan de juiste kant', () => {
@@ -121,10 +131,10 @@ describe('koppeling bericht ↔ bijlage ↔ uitwerking (volledige simulaties)', 
       if (tx.hasAmountMismatch) {
         const difference = Math.abs(tx.displayAmount! - tx.actualAmount);
         expect([10, 20, 30, 40, 50]).toContain(difference);
-        expect(tx.message).toContain(`€${tx.displayAmount}`);
+        expect(tx.message).toContain(`€${chat(tx.displayAmount!)}`);
       } else {
         expect(tx.displayAmount).toBeUndefined();
-        expect(tx.message).toContain(`€${tx.actualAmount}`);
+        expect(tx.message).toContain(`€${chat(tx.actualAmount)}`);
       }
       // Bij BTW-transacties is het berichtbedrag het excl.- of incl.-bedrag van de bijlage
       if (tx.vat) expect(tx.actualAmount).toBe(tx.vat[tx.vat.basis]);
@@ -151,12 +161,44 @@ describe('koppeling bericht ↔ bijlage ↔ uitwerking (volledige simulaties)', 
     }
   });
 
+  it('de betaling van het advocatenkantoor is precies het totaal van de verkoopfactuur', () => {
+    let linked = 0;
+    let unlinked = 0;
+    for (const simulation of simulations) {
+      const invoice = simulation.transactions.find((t) => t.templateId === 'b1_verkoop_factuur');
+      const payment = simulation.transactions.find((t) => t.templateId === 'e1_klant_betaalt');
+      if (!payment) continue;
+
+      if (invoice) {
+        linked++;
+        expect(payment.actualAmount).toBe(invoice.vat!.incl);
+        expect(payment.message).toContain('advocatenkantoor');
+        expect(payment.message).toContain(`€${chat(invoice.vat!.incl)}`);
+        expect(amountsOf(payment)).toEqual([invoice.vat!.incl, invoice.vat!.incl]);
+      } else {
+        // Geen factuur aan het advocatenkantoor in deze simulatie: dan ook niet naar verwijzen
+        unlinked++;
+        expect(payment.message).not.toContain('advocatenkantoor');
+      }
+    }
+    expect(linked).toBeGreaterThan(0);
+    expect(unlinked).toBeGreaterThan(0);
+  });
+
   it('elke simulatie heeft één of twee bewuste verschillen', () => {
     for (const simulation of simulations) {
       const count = simulation.transactions.filter((tx) => tx.hasAmountMismatch).length;
       expect(count).toBeGreaterThanOrEqual(1);
       expect(count).toBeLessThanOrEqual(2);
     }
+  });
+});
+
+describe('vaste lasten zonder BTW', () => {
+  it.each(['c1_huur', 'c2_verzekering'])('%s zegt in het bericht dat er geen BTW op zit', (id) => {
+    const template = ALL_TEMPLATES.find((t) => t.id === id)!;
+    expect(template.vat).toBeUndefined();
+    expect(template.messageTemplate).toContain('geen BTW');
   });
 });
 

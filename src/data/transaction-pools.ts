@@ -158,35 +158,41 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         poolId: 'pool_b',
         sender: CHARACTERS.chef_mo,
         messageTemplate:
-          'Yes! Net een grote bestelling verkocht voor €{amount} contant. Het geld zit in de kas! 💰',
+          'Yes! Net een grote bestelling verkocht voor €{amount} contant. Het geld zit in de kas! De kassabon zit erbij 💰',
+        attachment: {
+          type: 'html',
+          filename: 'Kassabon FreshBites.html',
+        },
         amountRange: { min: 150, max: 400, step: 25 },
+        vat: { rate: 9, basis: 'incl' }, // verkoop aan particulieren: prijzen incl. BTW
         correctAnswerTemplate: [
-          { account: getAccount('kas'), debitFormula: 'amount', creditFormula: null },
-          { account: getAccount('omzet'), debitFormula: null, creditFormula: 'amount' },
+          { account: getAccount('kas'), debitFormula: 'incl', creditFormula: null },
+          { account: getAccount('omzet'), debitFormula: null, creditFormula: 'excl' },
+          { account: getAccount('te_verrekenen_btw'), debitFormula: null, creditFormula: 'btw' },
         ],
         hints: [
           {
             level: 1,
-            text: 'Je verkoopt iets en krijgt direct contant geld. Welke rekening neemt toe?',
+            text: 'Je verkoopt iets en krijgt direct contant geld. In de prijs zit BTW, die je moet afdragen. Kijk op de kassabon hoe het bedrag is opgebouwd.',
           },
           {
             level: 2,
-            text: 'Gebruik "Kas" (debet) voor het ontvangen geld en "Omzet" (credit) voor de verkoop.',
+            text: 'Gebruik "Kas" (debet, het totaal van de kassabon), "Omzet" (credit, excl. BTW) en "Te verrekenen BTW" (credit).',
           },
           {
             level: 3,
-            text: 'Kas €{amount} debet, Omzet €{amount} credit.',
+            text: 'Kas €{incl} debet, Omzet €{excl} credit, Te verrekenen BTW €{btw} credit.',
           },
         ],
         feedbackCorrect: {
           message: 'Prima geboekt!',
-          characterQuote: 'Lekker veel contant geld binnen! 💵',
+          characterQuote: 'Lekker veel contant geld binnen! Maar de BTW is niet van ons 💵',
         },
         feedbackIncorrect: {
           message: 'Kijk nog eens goed.',
         },
-        complexity: 'basic',
-        requiresMultipleRows: false,
+        complexity: 'medium',
+        requiresMultipleRows: true,
         allowAmountMismatch: true,
       },
     ],
@@ -205,7 +211,7 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         poolId: 'pool_c',
         sender: CHARACTERS.system,
         messageTemplate:
-          'Automatische incasso uitgevoerd: Huur standplaats Marktplein - €{amount}. Afgeschreven van zakelijke bankrekening.',
+          'Automatische incasso uitgevoerd: Huur standplaats Marktplein (marktgeld gemeente, geen BTW) - €{amount}. Afgeschreven van zakelijke bankrekening.',
         amountRange: { min: 100, max: 250, step: 25 },
         correctAnswerTemplate: [
           { account: getAccount('huurkosten'), debitFormula: 'amount', creditFormula: null },
@@ -241,7 +247,7 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         poolId: 'pool_c',
         sender: CHARACTERS.system,
         messageTemplate:
-          'Automatische incasso uitgevoerd: Bedrijfsverzekering - €{amount}. Afgeschreven van zakelijke bankrekening.',
+          'Automatische incasso uitgevoerd: Bedrijfsverzekering (vrijgesteld, geen BTW) - €{amount}. Afgeschreven van zakelijke bankrekening.',
         amountRange: { min: 75, max: 200, step: 25 },
         correctAnswerTemplate: [
           { account: getAccount('overige_kosten'), debitFormula: 'amount', creditFormula: null },
@@ -276,35 +282,41 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         poolId: 'pool_c',
         sender: CHARACTERS.system,
         messageTemplate:
-          'Automatische incasso uitgevoerd: Software abonnement (boekhoudprogramma) - €{amount}. Afgeschreven van zakelijke bankrekening.',
+          'Automatische incasso uitgevoerd: Software abonnement (boekhoudprogramma) - €{amount}. Afgeschreven van zakelijke bankrekening. De factuur zit in de bijlage.',
+        attachment: {
+          type: 'html',
+          filename: 'Factuur Software.html',
+        },
         amountRange: { min: 50, max: 150, step: 10 },
+        vat: { rate: 21, basis: 'incl' }, // de bank schrijft het factuurtotaal af
         correctAnswerTemplate: [
-          { account: getAccount('overige_kosten'), debitFormula: 'amount', creditFormula: null },
-          { account: getAccount('bank'), debitFormula: null, creditFormula: 'amount' },
+          { account: getAccount('overige_kosten'), debitFormula: 'excl', creditFormula: null },
+          { account: getAccount('te_verrekenen_btw'), debitFormula: 'btw', creditFormula: null },
+          { account: getAccount('bank'), debitFormula: null, creditFormula: 'incl' },
         ],
         hints: [
           {
             level: 1,
-            text: 'Software abonnementen zijn bedrijfskosten. Hoe boek je dit?',
+            text: 'Software abonnementen zijn bedrijfskosten. Op de factuur staat 21% BTW, en die mag je verrekenen. Hoe boek je dit?',
           },
           {
             level: 2,
-            text: 'Gebruik "Overige kosten" (debet) en "Bank" (credit).',
+            text: 'Gebruik "Overige kosten" (debet, excl. BTW), "Te verrekenen BTW" (debet) en "Bank" (credit, het afgeschreven bedrag).',
           },
           {
             level: 3,
-            text: 'Overige kosten €{amount} debet, Bank €{amount} credit.',
+            text: 'Overige kosten €{excl} debet, Te verrekenen BTW €{btw} debet, Bank €{incl} credit.',
           },
         ],
         feedbackCorrect: {
           message: 'Prima!',
-          characterQuote: 'Software valt ook onder overige kosten.',
+          characterQuote: 'Software valt onder overige kosten, en de BTW krijgen we terug.',
         },
         feedbackIncorrect: {
           message: 'Kijk nog eens.',
         },
-        complexity: 'basic',
-        requiresMultipleRows: false,
+        complexity: 'medium',
+        requiresMultipleRows: true,
       },
     ],
   },
@@ -421,7 +433,12 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
         poolId: 'pool_e',
         sender: CHARACTERS.fatima,
         messageTemplate:
-          'Het advocatenkantoor heeft de factuur al betaald! €{amount} staat op de bank. Snelle betalers, die houden we erbij 😊',
+          'Een klant heeft een openstaande factuur betaald! €{amount} staat op de bank. Snelle betalers, die houden we erbij 😊',
+        paysInvoiceOf: {
+          templateId: 'b1_verkoop_factuur',
+          messageTemplate:
+            'Het advocatenkantoor heeft de factuur van vanochtend al betaald! €{amount} staat op de bank. Snelle betalers, die houden we erbij 😊',
+        },
         amountRange: { min: 200, max: 500, step: 50 },
         correctAnswerTemplate: [
           { account: getAccount('bank'), debitFormula: 'amount', creditFormula: null },

@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { calculateVat } from '../vat';
+import { calculateVat, isVatConsistent } from '../vat';
+
+describe('isVatConsistent', () => {
+  it('excl-bedragen zijn altijd consistent: de BTW wordt vooruit berekend', () => {
+    expect(isVatConsistent(450, 9, 'excl')).toBe(true);
+  });
+
+  it('herkent incl-bedragen waarbij terug- en vooruitrekenen 1 cent verschillen', () => {
+    // € 150 incl. 9%: terug → BTW 12,39 / excl 137,61, maar 9% van 137,61 = 12,38
+    expect(isVatConsistent(150, 9, 'incl')).toBe(false);
+    expect(isVatConsistent(250, 9, 'incl')).toBe(true);
+  });
+});
 
 describe('calculateVat', () => {
   it('rekent vanaf een bedrag excl. BTW (zakelijke offerte)', () => {

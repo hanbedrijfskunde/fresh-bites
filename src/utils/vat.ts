@@ -45,3 +45,16 @@ export function calculateVat(amount: number, rate: VatRate, basis: VatBasis): Va
     incl: fromCents(amountCents),
   };
 }
+
+/**
+ * Klopt "BTW x% over excl" ook als je vooruit rekent?
+ *
+ * Bij een incl.-bedrag wordt de BTW teruggerekend. Door afronding kan
+ * excl × tarief dan 1 cent afwijken van die BTW (bijv. € 150 incl. 9%).
+ * Zulke bedragen gebruikt de simulatie niet, want een student die
+ * narekent zou een fout vinden.
+ */
+export function isVatConsistent(amount: number, rate: VatRate, basis: VatBasis): boolean {
+  const vat = calculateVat(amount, rate, basis);
+  return Math.round((toCents(vat.excl) * rate) / 100) === toCents(vat.btw);
+}

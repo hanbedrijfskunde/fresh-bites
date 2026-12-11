@@ -87,7 +87,7 @@ interface UserProgress {
 
 ### Chart of Accounts (Rekeningenschema)
 - **Assets (Activa)**: Kas, Bank, Debiteuren, Voorraad, Inventaris
-- **Liabilities (Passiva)**: Crediteuren
+- **Liabilities (Passiva)**: Crediteuren, Te verrekenen BTW (één rekening: BTW op verkoop credit, op inkoop debet)
 - **Revenue (Opbrengsten)**: Omzet
 - **Expenses (Kosten)**: Inkoopwaarde, Huurkosten, Loonkosten, Overige kosten, Afschrijvingskosten
 
@@ -355,11 +355,22 @@ Calculates stars based on attempts and hints.
 
 ## Development Workflow
 
+### BTW, bijlagen en bedragen (niet onderhandelbaar)
+De bon of factuur is de officiële bron; het chatbericht is een appje. Daarom:
+- **Rekenen in hele centen** via `src/utils/vat.ts` (`calculateVat`). Op elke bijlage geldt: aantal × prijs = regeltotaal, regels = subtotaal (op een kassabon: totaal), subtotaal + BTW = totaal.
+- **`vat: { rate, basis }`** op een template: `basis: 'excl'` als het bericht een zakelijke prijs excl. BTW noemt, `'incl'` als het een betaald bedrag noemt (kassabon, incasso, aankoop). Formules en hints gebruiken dan `excl`, `btw`, `incl` en `rest` (= incl − partial).
+- **Bijlagen** worden in `receiptGenerator.ts` in twee stappen gemaakt: `build…()` rekent de regels uit, `generate…()` maakt de HTML. Uitwerking, hints en bijlage gebruiken dezelfde `VatBreakdown`.
+- **Geen centverschillen**: bij `basis: 'incl'` kiest de generator alleen bedragen waarbij "BTW x% over excl" ook vooruit gerekend klopt (`isVatConsistent`).
+- **Bewust verschil**: bij 1–2 transacties met bijlage wijkt het bedrag in het bericht €10–50 af (`allowAmountMismatch`). Uitwerking en bijlage volgen altijd de bijlage.
+- **Berichten noemen geen specificatie** die op de bijlage anders kan zijn (zoals aantallen of producten), alleen het bedrag.
+- **Betalingen van eerdere facturen** koppel je met `paysInvoiceOf`: het bedrag wordt dan het factuurtotaal incl. BTW.
+- De tests in `src/data/__tests__/transaction-pools.test.ts` controleren dit voor elke template; een nieuwe template valt daar automatisch onder.
+
 ### Adding a New Transaction Pool
 1. Add pool to `src/data/transaction-pools.ts`
 2. Define `variants[]` with `templateId`, `message`, `answerFormula`, `amountRanges`, `hints`
-3. Use `{amount}`, `{partial}` placeholders in message templates
-4. `answerFormula` receives `{ amount, partial? }` and returns `JournalEntry[]`
+3. Use `{amount}`, `{partial}` placeholders in message templates; hints may also use `{excl}`, `{btw}`, `{incl}`, `{rest}`
+4. `correctAnswerTemplate` formulas may use `amount`, `partial`, `excl`, `btw`, `incl`, `rest`
 5. Test with specific seed to verify amounts and correct answers
 
 ### Adding a New Component

@@ -12,6 +12,10 @@ import {
   generateCateringInvoice,
   generateEquipmentInvoice,
   generateRepairInvoice,
+  buildCashSaleReceipt,
+  generateCashSaleReceipt,
+  buildSoftwareInvoice,
+  generateSoftwareInvoice,
   type DocumentData,
 } from '../receiptGenerator';
 import type { VatBreakdown } from '../vat';
@@ -60,6 +64,22 @@ const CASES: DocumentCase[] = [
     basis: 'excl',
     build: buildCateringInvoice,
     render: (vat) => generateCateringInvoice(vat, DATE),
+  },
+  {
+    name: 'kassabon FreshBites, contante verkoop (b2)',
+    amounts: range(150, 400, 25),
+    rate: 9,
+    basis: 'incl',
+    build: buildCashSaleReceipt,
+    render: (vat) => generateCashSaleReceipt(vat, DATE),
+  },
+  {
+    name: 'factuur software-abonnement (c3)',
+    amounts: range(50, 150, 10),
+    rate: 21,
+    basis: 'incl',
+    build: buildSoftwareInvoice,
+    render: (vat) => generateSoftwareInvoice(vat, DATE),
   },
   {
     name: 'factuur keukengigant (d1)',

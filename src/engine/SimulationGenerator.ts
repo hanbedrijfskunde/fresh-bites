@@ -16,8 +16,10 @@ import {
   generateCateringInvoice,
   generateEquipmentInvoice,
   generateRepairInvoice,
+  generateCashSaleReceipt,
+  generateSoftwareInvoice,
 } from '@/utils/receiptGenerator';
-import { calculateVat, fromCents, toCents } from '@/utils/vat';
+import { calculateVat, fromCents, isVatConsistent, toCents } from '@/utils/vat';
 
 export class SimulationGenerator {
   private rng: seedrandom.PRNG;
@@ -49,7 +51,13 @@ export class SimulationGenerator {
     for (let i = 0; i < selectedTemplates.length; i++) {
       const template = selectedTemplates[i];
       const hasMismatch = mismatchIndices.has(i);
-      const transaction = this.generateTransaction(template, i + 1, config, hasMismatch);
+      const transaction = this.generateTransaction(
+        template,
+        i + 1,
+        config,
+        hasMismatch,
+        transactions
+      );
       transactions.push(transaction);
     }
 
@@ -137,10 +145,22 @@ export class SimulationGenerator {
     template: TransactionTemplate,
     transactionNumber: number,
     _config: SimulationConfig,
-    hasMismatch: boolean = false
+    hasMismatch: boolean = false,
+    earlierTransactions: GeneratedTransaction[] = []
   ): GeneratedTransaction {
     // Generate actual amount (the correct amount on the receipt)
-    const actualAmount = this.generateAmount(template.amountRange);
+    let actualAmount = this.generateAmount(template.amountRange, template.vat);
+    let messageTemplate = template.messageTemplate;
+
+    // Betaling van een eerdere factuur: het bedrag is het factuurtotaal incl. BTW.
+    // (generateAmount is hierboven al aangeroepen, zodat de RNG-volgorde gelijk blijft.)
+    const paidInvoice = template.paysInvoiceOf
+      ? earlierTransactions.find((t) => t.templateId === template.paysInvoiceOf!.templateId)
+      : undefined;
+    if (paidInvoice?.vat) {
+      actualAmount = paidInvoice.vat.incl;
+      messageTemplate = template.paysInvoiceOf!.messageTemplate;
+    }
 
     // Generate display amount (shown in chat - may differ from actual)
     let displayAmount = actualAmount;
@@ -164,7 +184,16 @@ export class SimulationGenerator {
     }
 
     // Fill in message template with DISPLAY amount (possibly incorrect)
-    const message = this.fillTemplate(template.messageTemplate, { amount: displayAmount, partial });
+    // Chatbedragen: €450, of €490,50 als er centen zijn
+    const chatAmount = (value: number) =>
+      Number.isInteger(value)
+        ? value.toString()
+        : value.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const message = this.fillTemplate(
+      messageTemplate,
+      { amount: displayAmount, partial },
+      chatAmount
+    );
 
     // BTW-specificatie op basis van het ACTUAL amount: precies wat op de bijlage staat
     const vat = template.vat
@@ -208,6 +237,12 @@ export class SimulationGenerator {
           case 'b1_verkoop_factuur':
             htmlContent = generateCateringInvoice(vat, transactionDate);
             break;
+          case 'b2_verkoop_contant':
+            htmlContent = generateCashSaleReceipt(vat, transactionDate);
+            break;
+          case 'c3_software':
+            htmlContent = generateSoftwareInvoice(vat, transactionDate);
+            break;
           case 'd1_inventaris_split':
             htmlContent = generateEquipmentInvoice(vat, partial!, transactionDate);
             break;
@@ -245,14 +280,20 @@ export class SimulationGenerator {
   }
 
   /**
-   * Generate random amount within range
+   * Generate random amount within range.
+   * Met een BTW-instelling vallen bedragen af waarbij "BTW x% over excl" door
+   * afronding 1 cent afwijkt (zie isVatConsistent).
    */
-  private generateAmount(range: AmountRange): number {
+  private generateAmount(range: AmountRange, vat?: TransactionTemplate['vat']): number {
     if (range.min === 0 && range.max === 0) return 0;
 
-    const steps = (range.max - range.min) / range.step;
-    const randomStep = Math.floor(this.rng() * (steps + 1));
-    return range.min + randomStep * range.step;
+    const steps = Math.round((range.max - range.min) / range.step);
+    const candidates: number[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const value = range.min + i * range.step;
+      if (!vat || isVatConsistent(value, vat.rate, vat.basis)) candidates.push(value);
+    }
+    return candidates[Math.floor(this.rng() * candidates.length)];
   }
 
   /**
