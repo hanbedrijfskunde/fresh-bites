@@ -268,7 +268,7 @@ Door transacties te verpakken in een doorlopend verhaal met herkenbare karakters
 **Feedback correct:**
 > ✅ Goed geboekt!
 >
-> Kosten gaan altijd in de debet. Je bankrekening (actief) neemt af, dus credit.
+> Kosten staan altijd debet. Je bankrekening (actief) neemt af, dus credit.
 
 ---
 
