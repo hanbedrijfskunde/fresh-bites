@@ -1,0 +1,121 @@
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { calculateVat } from '../../src/utils/vat';
+import {
+  generateWholesaleReceipt,
+  generateSupplierInvoice,
+  generateCateringInvoice,
+  generateCashSaleReceipt,
+  generateSoftwareInvoice,
+  generateEquipmentInvoice,
+  generateRepairInvoice,
+} from '../../src/utils/receiptGenerator';
+
+/*
+ * Studenten spelen FreshBites in het hoorcollege op hun eigen telefoon. Deze tests
+ * leggen vast dat elke bijlage daar te lezen is zonder zijwaarts te schuiven, en dat
+ * een iPhone niet inzoomt bij het invullen van de journaalpost. Op een desktop
+ * verandert er niets.
+ *
+ * Per document het grootste bedrag uit de Vitest-cases: de breedste getallen.
+ */
+const DATE = new Date('2026-12-11T10:30:00');
+const DOCS: [string, string][] = [
+  ['kassabon groothandel', generateWholesaleReceipt(calculateVat(650, 9, 'incl'), DATE)],
+  ['factuur leverancier', generateSupplierInvoice(calculateVat(750, 9, 'excl'), DATE)],
+  ['verkoopfactuur catering', generateCateringInvoice(calculateVat(550, 9, 'excl'), DATE)],
+  ['kassabon verkoop', generateCashSaleReceipt(calculateVat(400, 9, 'incl'), DATE)],
+  ['factuur software', generateSoftwareInvoice(calculateVat(150, 21, 'incl'), DATE)],
+  ['factuur friteuse', generateEquipmentInvoice(calculateVat(900, 21, 'incl'), 150, DATE)],
+  ['factuur reparatie', generateRepairInvoice(calculateVat(500, 21, 'incl'), 100, DATE)],
+];
+
+async function startDag(page: Page): Promise<void> {
+  await page.goto('/fresh-bites/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByLabel('Voornaam').fill('Test');
+  await page.getByRole('button', { name: 'Start dag' }).click();
+}
+
+async function openBijlage(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: /\.html/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  return dialog.locator('.overflow-auto');
+}
+
+/** Zet een document in de scrollcontainer van de bijlage en meet het. */
+async function meet(container: Locator, html: string) {
+  return container.evaluate((el, inhoud) => {
+    el.innerHTML = inhoud;
+    let kleinste = Infinity;
+    for (const kind of el.querySelectorAll('*')) {
+      const eigenTekst = [...kind.childNodes].some(
+        (n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== ''
+      );
+      if (eigenTekst) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(kind).fontSize));
+    }
+    // Elke rij van een regeltabel eindigt aan de rechterrand, en de bedragen staan
+    // onder elkaar: de laatste zichtbare cel van elke rij begint op dezelfde plek.
+    let scheef = 0;
+    for (const tabel of el.querySelectorAll('table.fb-regels')) {
+      const rechts = tabel.getBoundingClientRect().right;
+      const begin: number[] = [];
+      for (const rij of tabel.querySelectorAll('tr')) {
+        const zichtbaar = [...rij.children].filter((c) => c.getClientRects().length > 0);
+        const laatste = zichtbaar[zichtbaar.length - 1].getBoundingClientRect();
+        scheef = Math.max(scheef, Math.abs(rechts - laatste.right));
+        begin.push(laatste.left);
+      }
+      scheef = Math.max(scheef, Math.max(...begin) - Math.min(...begin));
+    }
+    const wortel = el.firstElementChild as HTMLElement;
+    const stijl = getComputedStyle(wortel);
+    return {
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      kleinsteLetter: kleinste,
+      scheef,
+      paddingLeft: stijl.paddingLeft,
+      maxWidth: stijl.maxWidth,
+    };
+  }, html);
+}
+
+for (const breedte of [360, 390]) {
+  test(`elke bijlage past zonder zijwaarts schuiven op ${breedte} px`, async ({ page }) => {
+    await page.setViewportSize({ width: breedte, height: 844 });
+    await startDag(page);
+    const container = await openBijlage(page);
+
+    for (const [naam, html] of DOCS) {
+      const m = await meet(container, html);
+      expect(m.scrollWidth, `${naam}: breedte van de inhoud`).toBeLessThanOrEqual(
+        m.clientWidth + 1
+      );
+      expect(m.kleinsteLetter, `${naam}: kleinste letter`).toBeGreaterThanOrEqual(11);
+      expect(m.scheef, `${naam}: bedragen onder elkaar, tabel tot de rand`).toBeLessThanOrEqual(2);
+    }
+
+    const sluiten = page.getByRole('dialog').getByRole('button', { name: 'Sluiten' });
+    await expect(sluiten).toHaveCount(2);
+    for (const knop of await sluiten.all()) {
+      const box = (await knop.boundingBox())!;
+      expect(box.x, 'linkerrand van een sluitknop').toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, 'rechterrand van een sluitknop').toBeLessThanOrEqual(breedte);
+    }
+  });
+}
+
+test('op een desktop blijven de documenten gelijk', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await startDag(page);
+  const container = await openBijlage(page);
+
+  for (const [naam, html] of DOCS) {
+    const m = await meet(container, html);
+    const kassabon = naam.startsWith('kassabon');
+    expect(m.paddingLeft, `${naam}: padding`).toBe(kassabon ? '30px' : '40px');
+    expect(m.maxWidth, `${naam}: max-width`).toBe(kassabon ? '450px' : '600px');
+  }
+});
