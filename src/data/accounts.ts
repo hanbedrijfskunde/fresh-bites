@@ -40,6 +40,13 @@ export const ACCOUNTS: Account[] = [
     type: 'passiva',
     category: 'credit',
   },
+  {
+    // Eén rekening voor BTW op verkopen (credit) én op inkopen (debet)
+    id: 'te_verrekenen_btw',
+    name: 'Te verrekenen BTW',
+    type: 'passiva',
+    category: 'credit',
+  },
 
   // Revenue (Opbrengsten)
   {

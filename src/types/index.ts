@@ -1,3 +1,7 @@
+import type { VatBasis, VatBreakdown, VatRate } from '@/utils/vat';
+
+export type { VatBasis, VatBreakdown, VatRate };
+
 // ============================================================================
 // STATIC CONFIGURATION (Content)
 // ============================================================================
@@ -82,6 +86,15 @@ export interface TransactionTemplate {
 
   // Amount mismatch feature (for training double-checking)
   allowAmountMismatch?: boolean; // Can this transaction have a chat/receipt amount difference?
+
+  // BTW: tarief en of {amount} excl. of incl. BTW is. Formules en hints kunnen
+  // dan {excl}, {btw}, {incl} en {rest} (= incl - partial) gebruiken.
+  vat?: { rate: VatRate; basis: VatBasis };
+
+  // Betaling van een factuur uit een eerder tijdslot. Staat die factuur in de
+  // simulatie, dan is {amount} het factuurtotaal incl. BTW en wordt dit bericht
+  // gebruikt; anders messageTemplate met een eigen bedrag.
+  paysInvoiceOf?: { templateId: string; messageTemplate: string };
 }
 
 export interface TransactionPool {
@@ -138,6 +151,9 @@ export interface GeneratedTransaction {
     receiptAmount: number;
     difference: number; // Positive means chat > receipt, negative means chat < receipt
   };
+
+  // BTW-specificatie zoals die op de bijlage staat (alleen bij templates met vat)
+  vat?: VatBreakdown;
 }
 
 export interface SimulationConfig {
