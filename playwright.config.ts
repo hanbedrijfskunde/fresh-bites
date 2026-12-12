@@ -15,15 +15,25 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /mobiel\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'firefox',
+      testIgnore: /mobiel\.spec\.ts/,
       use: { ...devices['Desktop Firefox'] },
     },
     {
       name: 'webkit',
+      testIgnore: /mobiel\.spec\.ts/,
       use: { ...devices['Desktop Safari'] },
+    },
+    {
+      // Telefoonmaten op de geïnstalleerde Google Chrome: de Playwright-chromium
+      // past niet bij deze Playwright-versie.
+      name: 'mobiel',
+      testMatch: /mobiel\.spec\.ts/,
+      use: { ...devices['iPhone 13'], browserName: 'chromium', channel: 'chrome' },
     },
   ],
   webServer: {

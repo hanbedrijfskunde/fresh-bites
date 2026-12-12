@@ -19,7 +19,7 @@ export const AccountDropdown: React.FC<AccountDropdownProps> = ({
       value={value || ''}
       onChange={(e) => onChange(e.target.value || null)}
       disabled={disabled}
-      className="input w-full text-sm"
+      className="input w-full text-base sm:text-sm"
       aria-label="Selecteer rekening"
     >
       <option value="">Selecteer rekening</option>

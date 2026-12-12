@@ -62,6 +62,33 @@ const line = (
 const formatQuantity = (line: DocumentLine): string =>
   `${line.quantity.toLocaleString('nl-NL')}${line.unit ? ` ${line.unit}` : ''}`;
 
+/**
+ * Op een telefoon past een factuurtabel met vier kolommen niet: de bedragen en lange
+ * woorden maken hem minstens 290 px breed. Onder 480 px vallen de kolommen Aantal en
+ * Prijs weg en staat "aantal × prijs" onder de omschrijving. De labels van subtotaal,
+ * BTW en totaal staan er twee keer: over drie kolommen (fb-breed) en over één (fb-kort).
+ * CSS kan colspan niet veranderen, en een zichtbare cel over drie kolommen zou de
+ * bedragen uit de lijn duwen. Het adres onder de bedrijfsnaam lijnt links uit, en een
+ * kop als REPARATIEFACTUUR mag op een heel smal scherm (320 px) afbreken.
+ * Onder 640 px (Tailwinds sm) krimpt de rand van elk document mee met het scherm.
+ * Vanaf 640 px verandert er niets.
+ */
+const SMAL_SCHERM = `<style>
+  .fb-smal, .fb-kort { display: none; }
+  @media (max-width: 639px) {
+    .fb-doc { padding: max(12px, 4vw) !important; }
+  }
+  @media (max-width: 480px) {
+    .fb-regels .fb-aantal, .fb-regels .fb-prijs, .fb-regels .fb-breed { display: none; }
+    .fb-regels .fb-smal { display: block; }
+    .fb-regels .fb-kort { display: table-cell; }
+    .fb-regels th, .fb-regels td { width: auto !important; padding: 8px !important; }
+    .fb-regels td:first-child, .fb-regels .fb-kort { overflow-wrap: anywhere; }
+    .fb-adres { text-align: left !important; }
+    .fb-doc h1, .fb-doc h2 { overflow-wrap: anywhere; }
+  }
+</style>`;
+
 const cell = 'padding: 10px; border: 1px solid #ddd;';
 
 /** Factuurregels met kolommen Omschrijving | Aantal | Prijs | Totaal. */
@@ -72,26 +99,30 @@ const renderLineRows = (lines: DocumentLine[]): string =>
           <tr${i % 2 === 1 ? ' style="background: #fafafa;"' : ''}>
             <td style="${cell}"><strong>${l.description}</strong>${
               l.detail ? `<br/><span style="font-size: 11px; color: #666;">${l.detail}</span>` : ''
-            }</td>
-            <td style="${cell} text-align: center; vertical-align: top;">${formatQuantity(l)}</td>
-            <td style="${cell} text-align: right; vertical-align: top;">${formatCurrency(l.unitPrice)}</td>
+            }<span class="fb-smal" style="font-size: 12px; color: #666;">${formatQuantity(l)} × ${formatCurrency(l.unitPrice)}</span></td>
+            <td class="fb-aantal" style="${cell} text-align: center; vertical-align: top;">${formatQuantity(l)}</td>
+            <td class="fb-prijs" style="${cell} text-align: right; vertical-align: top;">${formatCurrency(l.unitPrice)}</td>
             <td style="${cell} text-align: right; vertical-align: top;">${formatCurrency(l.total)}</td>
           </tr>`
     )
     .join('');
 
+/** Een label over drie kolommen, met daarnaast hetzelfde label over één kolom voor een smal scherm. */
+const vatLabel = (style: string, label: string) =>
+  `<td class="fb-breed" style="${style}" colspan="3">${label}</td><td class="fb-kort" style="${style}">${label}</td>`;
+
 /** Subtotaal, BTW en totaal onder een factuurtabel met vier kolommen. */
 const renderVatRows = (vat: VatBreakdown, totalLabel: string, accent: string, tint: string) => `
           <tr style="background: #f9f9f9;">
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="3"><strong>Subtotaal excl. BTW</strong></td>
+            ${vatLabel('padding: 12px; border: 1px solid #ddd;', '<strong>Subtotaal excl. BTW</strong>')}
             <td style="text-align: right; padding: 12px; border: 1px solid #ddd;"><strong>${formatCurrency(vat.excl)}</strong></td>
           </tr>
           <tr>
-            <td style="padding: 12px; border: 1px solid #ddd;" colspan="3">BTW ${vat.rate}% over ${formatCurrency(vat.excl)}</td>
+            ${vatLabel('padding: 12px; border: 1px solid #ddd;', `BTW ${vat.rate}% over ${formatCurrency(vat.excl)}`)}
             <td style="text-align: right; padding: 12px; border: 1px solid #ddd;">${formatCurrency(vat.btw)}</td>
           </tr>
           <tr style="background: ${tint}; font-weight: bold; font-size: 15px;">
-            <td style="padding: 15px; border: 2px solid ${accent};" colspan="3">${totalLabel}</td>
+            ${vatLabel(`padding: 15px; border: 2px solid ${accent};`, totalLabel)}
             <td style="text-align: right; padding: 15px; border: 2px solid ${accent};">${formatCurrency(vat.incl)}</td>
           </tr>`;
 
@@ -99,8 +130,8 @@ const renderTableHead = (accent: string) => `
         <thead>
           <tr style="background: #f5f5f5; border-bottom: 2px solid ${accent};">
             <th style="text-align: left; padding: 12px; border: 1px solid #ddd;">Omschrijving</th>
-            <th style="text-align: center; padding: 12px; border: 1px solid #ddd; width: 80px;">Aantal</th>
-            <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Prijs</th>
+            <th class="fb-aantal" style="text-align: center; padding: 12px; border: 1px solid #ddd; width: 80px;">Aantal</th>
+            <th class="fb-prijs" style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Prijs</th>
             <th style="text-align: right; padding: 12px; border: 1px solid #ddd; width: 100px;">Totaal</th>
           </tr>
         </thead>`;
@@ -175,7 +206,7 @@ const renderReceipt = (
   const receiptNumber = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
 
   return `
-    <div style="font-family: 'Courier New', monospace; padding: 30px; max-width: 450px; margin: 0 auto; background: white; border: 2px solid #333; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <div class="fb-doc" style="font-family: 'Courier New', monospace; padding: 30px; max-width: 450px; margin: 0 auto; background: white; border: 2px solid #333; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">${SMAL_SCHERM}
       <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px dashed #999; padding-bottom: 15px;">
         <h2 style="margin: 0; font-size: 24px; color: ${shop.color};">${shop.shop}</h2>
         <p style="margin: 5px 0; font-size: 13px; color: #666;">${shop.address}</p>
@@ -310,13 +341,13 @@ export const generateSoftwareInvoice = (vat: VatBreakdown, date: Date): string =
   const period = date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
-      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #5c6bc0;">Boekhoudwolk</h1>
           <p style="margin: 5px 0; font-size: 13px; color: #666;">Online boekhouden voor ondernemers</p>
         </div>
-        <div style="text-align: right;">
+        <div class="fb-adres" style="text-align: right;">
           <p style="margin: 2px 0; font-size: 12px;">Cloudweg 12</p>
           <p style="margin: 2px 0; font-size: 12px;">3542 AB Utrecht</p>
           <p style="margin: 2px 0; font-size: 12px;">KvK: 44556677</p>
@@ -326,7 +357,7 @@ export const generateSoftwareInvoice = (vat: VatBreakdown, date: Date): string =
 
       <div style="background: #e8eaf6; padding: 15px; margin-bottom: 25px; border-left: 4px solid #5c6bc0;">
         <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #333;">FACTUUR</h2>
-        <div style="display: flex; justify-content: space-between;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;">
           <div>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurnr:</strong> ${invoiceNumber}</p>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Datum:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
@@ -340,7 +371,7 @@ export const generateSoftwareInvoice = (vat: VatBreakdown, date: Date): string =
         </div>
       </div>
 
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
+      ${SMAL_SCHERM}<table class="fb-regels" style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
         ${renderTableHead('#5c6bc0')}
         <tbody>
           ${renderLineRows(doc.lines)}
@@ -382,13 +413,13 @@ export const generateSupplierInvoice = (vat: VatBreakdown, date: Date): string =
   const paymentDue = addDays(date, 30);
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
-      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #2196F3;">BioVers Groothandel</h1>
           <p style="margin: 5px 0; font-size: 13px; color: #666;">Biologische Producten</p>
         </div>
-        <div style="text-align: right;">
+        <div class="fb-adres" style="text-align: right;">
           <p style="margin: 2px 0; font-size: 12px;">Industrieweg 156</p>
           <p style="margin: 2px 0; font-size: 12px;">1234 AB Rotterdam</p>
           <p style="margin: 2px 0; font-size: 12px;">Tel: 010-1234567</p>
@@ -397,7 +428,7 @@ export const generateSupplierInvoice = (vat: VatBreakdown, date: Date): string =
 
       <div style="background: #f5f5f5; padding: 15px; margin-bottom: 25px; border-left: 4px solid #2196F3;">
         <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #333;">FACTUUR</h2>
-        <div style="display: flex; justify-content: space-between;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;">
           <div>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurnr:</strong> ${invoiceNumber}</p>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Datum:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
@@ -417,7 +448,7 @@ export const generateSupplierInvoice = (vat: VatBreakdown, date: Date): string =
         <p style="margin: 3px 0; font-size: 13px;">Foodtrucklaan 1, Amsterdam</p>
       </div>
 
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
+      ${SMAL_SCHERM}<table class="fb-regels" style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
         ${renderTableHead('#2196F3')}
         <tbody>
           ${renderLineRows(doc.lines)}
@@ -479,13 +510,13 @@ export const generateCateringInvoice = (vat: VatBreakdown, date: Date): string =
   const paymentDue = addDays(date, 14);
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
-      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #FF6B35;">FreshBites</h1>
           <p style="margin: 5px 0; font-size: 14px; color: #666;">Food Truck &amp; Catering</p>
         </div>
-        <div style="text-align: right;">
+        <div class="fb-adres" style="text-align: right;">
           <p style="margin: 2px 0; font-size: 12px;">Foodtrucklaan 1</p>
           <p style="margin: 2px 0; font-size: 12px;">1234 AB Amsterdam</p>
           <p style="margin: 2px 0; font-size: 12px;">KvK: 76543210</p>
@@ -495,7 +526,7 @@ export const generateCateringInvoice = (vat: VatBreakdown, date: Date): string =
 
       <div style="background: #fff5f0; padding: 15px; margin-bottom: 25px; border-left: 4px solid #FF6B35;">
         <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #333;">FACTUUR</h2>
-        <div style="display: flex; justify-content: space-between;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;">
           <div>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurnr:</strong> ${invoiceNumber}</p>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurdatum:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
@@ -517,7 +548,7 @@ export const generateCateringInvoice = (vat: VatBreakdown, date: Date): string =
         <p style="margin: 3px 0; font-size: 13px; color: #666;">Aantal personen: ${CATERING_GUESTS}</p>
       </div>
 
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
+      ${SMAL_SCHERM}<table class="fb-regels" style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
         ${renderTableHead('#FF6B35')}
         <tbody>
           ${renderLineRows(doc.lines)}
@@ -563,13 +594,13 @@ export const generateEquipmentInvoice = (
     .padStart(4, '0')}`;
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
-      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 32px; color: #e91e63;">KeukenGigant</h1>
           <p style="margin: 5px 0; font-size: 14px; color: #666;">Professionele Keukenapparatuur</p>
         </div>
-        <div style="text-align: right;">
+        <div class="fb-adres" style="text-align: right;">
           <p style="margin: 2px 0; font-size: 12px;">Ambachtsweg 78</p>
           <p style="margin: 2px 0; font-size: 12px;">3446 GR Woerden</p>
           <p style="margin: 2px 0; font-size: 12px;">Tel: 0348-123456</p>
@@ -579,7 +610,7 @@ export const generateEquipmentInvoice = (
 
       <div style="background: #fce4ec; padding: 15px; margin-bottom: 25px; border-left: 4px solid #e91e63;">
         <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #333;">FACTUUR</h2>
-        <div style="display: flex; justify-content: space-between;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;">
           <div>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurnr:</strong> ${invoiceNumber}</p>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Datum:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
@@ -600,7 +631,7 @@ export const generateEquipmentInvoice = (
         <p style="margin: 3px 0; font-size: 13px;">1234 AB Amsterdam</p>
       </div>
 
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
+      ${SMAL_SCHERM}<table class="fb-regels" style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
         ${renderTableHead('#e91e63')}
         <tbody>
           ${renderLineRows(doc.lines)}
@@ -684,13 +715,13 @@ export const generateRepairInvoice = (vat: VatBreakdown, partial: number, date: 
     .padStart(3, '0')}`;
 
   return `
-    <div style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
-      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
+    <div class="fb-doc" style="font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; background: white; border: 1px solid #ddd;">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 30px;">
         <div>
           <h1 style="margin: 0; font-size: 28px; color: #ff9800;">TechFix Service</h1>
           <p style="margin: 5px 0; font-size: 14px; color: #666;">Spoedreparaties &amp; Onderhoud</p>
         </div>
-        <div style="text-align: right;">
+        <div class="fb-adres" style="text-align: right;">
           <p style="margin: 2px 0; font-size: 12px;">Reparatieweg 23</p>
           <p style="margin: 2px 0; font-size: 12px;">1234 XY Utrecht</p>
           <p style="margin: 2px 0; font-size: 12px;">Tel: 030-7654321</p>
@@ -700,7 +731,7 @@ export const generateRepairInvoice = (vat: VatBreakdown, partial: number, date: 
 
       <div style="background: #fff3e0; padding: 15px; margin-bottom: 25px; border-left: 4px solid #ff9800;">
         <h2 style="margin: 0 0 10px 0; font-size: 20px; color: #333;">REPARATIEFACTUUR</h2>
-        <div style="display: flex; justify-content: space-between;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;">
           <div>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Factuurnr:</strong> ${invoiceNumber}</p>
             <p style="margin: 3px 0; font-size: 13px;"><strong>Datum:</strong> ${formatDate(date, 'dd-MM-yyyy')}</p>
@@ -726,7 +757,7 @@ export const generateRepairInvoice = (vat: VatBreakdown, partial: number, date: 
         <p style="margin: 3px 0; font-size: 13px;">Compressor maakt onregelmatig geluid</p>
       </div>
 
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
+      ${SMAL_SCHERM}<table class="fb-regels" style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px;">
         ${renderTableHead('#ff9800')}
         <tbody>
           ${renderLineRows(doc.lines)}
