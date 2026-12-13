@@ -6,7 +6,7 @@ import { useSimulationStore } from '@/store/useSimulationStore';
 import { getAccountById } from '@/data/accounts';
 import { parseAmount } from '@/utils/formatters';
 import type { JournalRowState, JournalEntry } from '@/types';
-import { MIN_JOURNAL_ROWS, MAX_JOURNAL_ROWS } from '@/utils/constants';
+import { MIN_JOURNAL_ROWS, MAX_JOURNAL_ROWS, MAX_ATTEMPTS } from '@/utils/constants';
 
 interface JournalTableProps {
   transactionId: string;
@@ -71,8 +71,9 @@ export const JournalTable: React.FC<JournalTableProps> = ({ transactionId }) => 
 
     // Show feedback modal
     const isCorrect = result.isValid;
-    const currentAttempt = (progress?.attempts || 0) + 1;
-    const showSolution = !isCorrect && currentAttempt >= 3;
+    const after = useSimulationStore.getState().userProgress?.transactionProgress[transactionId];
+    const currentAttempt = after?.attempts ?? 0;
+    const showSolution = !isCorrect && currentAttempt >= MAX_ATTEMPTS;
 
     showModal({
       type: 'feedback',
@@ -82,22 +83,14 @@ export const JournalTable: React.FC<JournalTableProps> = ({ transactionId }) => 
           ? transaction.feedbackCorrect.message
           : transaction.feedbackIncorrect.message,
         characterQuote: isCorrect ? transaction.feedbackCorrect.characterQuote : undefined,
-        starsEarned: progress?.starsEarned || 0,
+        starsEarned: after?.starsEarned ?? 0,
         currentAttempt,
-        maxAttempts: 3,
+        maxAttempts: MAX_ATTEMPTS,
         showSolution,
         solution: showSolution ? transaction.correctAnswer : undefined,
         validationResult: result,
       },
     });
-
-    // Clear form if correct
-    if (isCorrect) {
-      setRows([
-        { id: '1', accountId: null, debitValue: '', creditValue: '', hasError: false },
-        { id: '2', accountId: null, debitValue: '', creditValue: '', hasError: false },
-      ]);
-    }
   };
 
   return (

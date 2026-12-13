@@ -51,7 +51,7 @@ export const SimulationScreen: React.FC = () => {
         {/* Right Side - Journal */}
         <div className="lg:w-1/2">
           {currentTransaction && (
-            <JournalTable transactionId={currentTransaction.id} />
+            <JournalTable key={currentTransaction.id} transactionId={currentTransaction.id} />
           )}
         </div>
       </main>

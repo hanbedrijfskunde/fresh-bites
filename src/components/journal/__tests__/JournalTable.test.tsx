@@ -1,0 +1,56 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { JournalTable } from '../JournalTable';
+import { useSimulationStore } from '@/store/useSimulationStore';
+import { formatAmountForInput } from '@/utils/formatters';
+import { WRONG, resetStore, tx } from '@/test/store';
+import type { JournalEntry } from '@/types';
+
+const modal = () => useSimulationStore.getState().activeModal;
+
+async function fillEntries(entries: JournalEntry[]) {
+  const user = userEvent.setup();
+  while (screen.getAllByLabelText('Selecteer rekening').length < entries.length) {
+    await user.click(screen.getByRole('button', { name: /Regel toevoegen/ }));
+  }
+  for (const [i, entry] of entries.entries()) {
+    const amount = entry.debit ?? entry.credit ?? 0;
+    await user.selectOptions(screen.getAllByLabelText('Selecteer rekening')[i], entry.account.id);
+    await user.type(
+      screen.getAllByLabelText(entry.debit ? 'Debet' : 'Credit')[i],
+      formatAmountForInput(amount)
+    );
+  }
+}
+
+const submit = () => userEvent.setup().click(screen.getByRole('button', { name: /Boeken/ }));
+
+describe('JournalTable', () => {
+  beforeEach(() => {
+    resetStore();
+    render(<JournalTable transactionId={tx(0).id} />);
+  });
+
+  it('reports attempt 1 and the earned star after a correct first answer', async () => {
+    await fillEntries(tx(0).correctAnswer);
+    await submit();
+    expect(modal()).toMatchObject({
+      type: 'feedback',
+      content: { isCorrect: true, currentAttempt: 1, starsEarned: 1 },
+    });
+  });
+
+  it('shows attempt 1 after the first wrong answer and the solution after the third', async () => {
+    await fillEntries(WRONG);
+    await submit();
+    expect(modal().content).toMatchObject({ currentAttempt: 1, showSolution: false });
+    await submit();
+    await submit();
+    expect(modal().content).toMatchObject({
+      currentAttempt: 3,
+      showSolution: true,
+      solution: tx(0).correctAnswer,
+    });
+  });
+});
