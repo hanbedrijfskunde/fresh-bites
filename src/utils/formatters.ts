@@ -103,3 +103,15 @@ export function formatPercentage(value: number, total: number): string {
   const percentage = Math.round((value / total) * 100);
   return `${percentage}%`;
 }
+
+/**
+ * Format whole cents as nl-NL with two decimals and no € sign.
+ * Negative amounts use the real minus sign (U+2212): −150,00
+ */
+export function formatAmountCents(cents: number): string {
+  const text = new Intl.NumberFormat('nl-NL', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Math.abs(cents) / 100);
+  return cents < 0 ? `−${text}` : text;
+}
