@@ -46,6 +46,7 @@ interface SimulationStore {
 
   // Navigation
   goToScreen: (screen: ScreenType) => void;
+  finishWorkday: () => void;
   showModal: (modal: ModalData) => void;
   closeModal: () => void;
 
@@ -345,6 +346,10 @@ export const useSimulationStore = create<SimulationStore>()(
 
       goToScreen: (screen) => {
         set({ currentScreen: screen });
+      },
+
+      finishWorkday: () => {
+        set({ currentScreen: 'closing' });
       },
 
       showModal: (modal) => {

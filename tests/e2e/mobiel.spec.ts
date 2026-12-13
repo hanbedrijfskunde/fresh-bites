@@ -9,6 +9,7 @@ import {
   generateEquipmentInvoice,
   generateRepairInvoice,
 } from '../../src/utils/receiptGenerator';
+import { startDag, werkdagFoutAfmaken } from './helpers';
 
 /*
  * Studenten spelen FreshBites in het hoorcollege op hun eigen telefoon. Deze tests
@@ -28,14 +29,6 @@ const DOCS: [string, string][] = [
   ['factuur friteuse', generateEquipmentInvoice(calculateVat(900, 21, 'incl'), 150, DATE)],
   ['factuur reparatie', generateRepairInvoice(calculateVat(500, 21, 'incl'), 100, DATE)],
 ];
-
-async function startDag(page: Page): Promise<void> {
-  await page.goto('/fresh-bites/');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await page.getByLabel('Voornaam').fill('Test');
-  await page.getByRole('button', { name: 'Start dag' }).click();
-}
 
 async function openBijlage(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: /\.html/ }).click();
@@ -188,3 +181,30 @@ test('op een desktop houden invoervelden 14 px', async ({ page }) => {
     expect(grootte, 'lettergrootte van een invoerveld').toBe('14px');
   }
 });
+
+for (const breedte of [360, 390]) {
+  test(`dagafsluiting past op ${breedte} px`, async ({ page }) => {
+    await page.setViewportSize({ width: breedte, height: 844 });
+    await startDag(page);
+    await werkdagFoutAfmaken(page);
+    await expect(page.getByRole('heading', { name: 'Dagafsluiting' })).toBeVisible();
+    const teBreed = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(teBreed, 'zijwaarts schuiven').toBeLessThanOrEqual(0);
+
+    // Begin en eind staan per post onder hun kolomkop, in de echte browser.
+    for (const tabel of ['Activa', 'Passiva']) {
+      const t = page.getByRole('table', { name: tabel });
+      const kop = async (naam: string) => (await t.getByRole('columnheader', { name: naam }).boundingBox())!;
+      const rij = t.getByRole('row').filter({ has: page.getByRole('cell') }).first();
+      const cel = async (i: number) => (await rij.getByRole('cell').nth(i).boundingBox())!;
+      for (const [naam, i] of [['begin', 0], ['eind', 1]] as const) {
+        const k = await kop(naam);
+        const c = await cel(i);
+        const overlap = Math.min(k.x + k.width, c.x + c.width) - Math.max(k.x, c.x);
+        expect(overlap, `${tabel}: ${naam} onder zijn kop`).toBeGreaterThan(0);
+      }
+    }
+  });
+}
