@@ -349,6 +349,7 @@ export const useSimulationStore = create<SimulationStore>()(
       },
 
       finishWorkday: () => {
+        if (get().userProgress?.status !== 'completed') return;
         set({ currentScreen: 'closing' });
       },
 

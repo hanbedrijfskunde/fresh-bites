@@ -67,7 +67,16 @@ export function BalanceBoard({ title, saldi, opening, mutated = [] }: BalanceBoa
           </table>
         ))}
       </div>
-      {end.activa === end.passiva && <p className="mt-2 text-sm text-success">Activa = passiva ✓</p>}
+      {(end.activa === end.passiva || mutated.length > 0) && (
+        <div className="mt-2 flex flex-wrap justify-between gap-x-4 text-sm">
+          {end.activa === end.passiva && <p className="text-success">Activa = passiva ✓</p>}
+          {mutated.length > 0 && (
+            <p aria-hidden="true" className="text-gray-600">
+              <span className="text-primary">●</span> gewijzigd vandaag
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

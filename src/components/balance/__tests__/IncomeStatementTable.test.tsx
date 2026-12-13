@@ -18,4 +18,11 @@ describe('IncomeStatementTable', () => {
     render(<IncomeStatementTable statement={{ lines: [HUUR_250], resultCents: -25_000 }} />);
     expect(screen.getByRole('row', { name: /Verlies vandaag/ })).toHaveTextContent('−250,00');
   });
+
+  it('has a visible heading that names the table, shown once', () => {
+    render(<IncomeStatementTable statement={{ lines: [OMZET_350], resultCents: 35_000 }} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Resultatenrekening vandaag' })).toBeVisible();
+    expect(screen.getByRole('table', { name: 'Resultatenrekening vandaag' })).toBeInTheDocument();
+    expect(screen.getAllByText('Resultatenrekening vandaag')).toHaveLength(1);
+  });
 });

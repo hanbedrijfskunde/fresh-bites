@@ -8,8 +8,10 @@ export function IncomeStatementTable({ statement }: { statement: IncomeStatement
   const loss = statement.resultCents < 0;
   return (
     <div className="bamboo-frame-thin bg-paper p-2 sm:p-4">
-      <table className="w-full border-collapse">
-        <caption className="pb-1 text-left text-lg font-medium text-secondary-deep">Resultatenrekening vandaag</caption>
+      <h2 id="income-statement-title" className="mb-2 text-lg font-medium text-secondary-deep">
+        Resultatenrekening vandaag
+      </h2>
+      <table aria-labelledby="income-statement-title" className="w-full border-collapse">
         <tbody>
           {statement.lines.map((l) => (
             <tr key={l.accountId}>

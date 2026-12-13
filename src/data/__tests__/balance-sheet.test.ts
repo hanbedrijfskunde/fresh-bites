@@ -18,7 +18,11 @@ const rangeValues = ({ min, max, step }: AmountRange): number[] => {
 /**
  * Per post, the largest outflow (cents) one workday can cause: activa max(0, -mutation),
  * passiva max(0, +mutation), resultaat left out. Summed over pools (one template per pool).
- * Candidates are a superset of what the generator picks, so this errs on the safe side.
+ * Candidates cover every amount the generator can pick: the template's own range and, for a
+ * paysInvoiceOf template, the invoice totals of the referenced template (the generator falls back
+ * to the own range when that template was not drawn). Partials are computed both the way the
+ * generator does (amount * (pct / 100), rounded to 10) and from the incl total, so the set is a
+ * superset and errs on the safe side.
  */
 function worstCase(pools: TransactionPool[]): Outflow {
   const all = pools.flatMap((p) => p.templates);
@@ -26,9 +30,10 @@ function worstCase(pools: TransactionPool[]): Outflow {
   const candidates = (t: TransactionTemplate): number[] => {
     if (!t.paysInvoiceOf) return rangeValues(t.amountRange);
     const ref = all.find((x) => x.id === t.paysInvoiceOf!.templateId)!;
-    return rangeValues(ref.amountRange).map((v) =>
+    const invoiceTotals = rangeValues(ref.amountRange).map((v) =>
       ref.vat ? calculateVat(v, ref.vat.rate, ref.vat.basis).incl : v,
     );
+    return [...rangeValues(t.amountRange), ...invoiceTotals];
   };
   const total: Outflow = {};
   for (const pool of pools) {
@@ -37,8 +42,12 @@ function worstCase(pools: TransactionPool[]): Outflow {
       for (const amount of candidates(t)) {
         const vat = t.vat ? calculateVat(amount, t.vat.rate, t.vat.basis) : undefined;
         const base = vat ? vat.incl : amount;
+        const roundToTen = (v: number) => Math.round(v / 10) * 10;
         const partials = t.partialPaymentRange
-          ? rangeValues(t.partialPaymentRange).map((pct) => Math.round((base * pct) / 100 / 10) * 10)
+          ? rangeValues(t.partialPaymentRange).flatMap((pct) => [
+              roundToTen(amount * (pct / 100)),
+              roundToTen((base * pct) / 100),
+            ])
           : [undefined];
         for (const partial of partials) {
           const entries = resolveJournal(t.correctAnswerTemplate, buildFormulaValues(amount, vat, partial));

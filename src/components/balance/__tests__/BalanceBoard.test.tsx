@@ -8,7 +8,8 @@ import { PRD_DAY } from '@/test/journals';
 describe('BalanceBoard', () => {
   it('lists the nine posts in balance order', () => {
     render(<BalanceBoard title="Balans FreshBites" saldi={OPENING_BALANCE} />);
-    expect(screen.getAllByRole('rowheader').map((h) => h.textContent)).toEqual([
+    const bodyHeaders = screen.getAllByRole('rowheader').filter((h) => h.closest('tbody'));
+    expect(bodyHeaders.map((h) => h.textContent)).toEqual([
       'Inventaris', 'Voorraad', 'Debiteuren', 'Bank', 'Kas', 'Eigen vermogen', 'Resultaat vandaag', 'Crediteuren', 'Te verrekenen BTW',
     ]);
     expect(screen.getByRole('row', { name: /Bank/ })).toHaveTextContent('4.100,00');
@@ -21,6 +22,26 @@ describe('BalanceBoard', () => {
     expect(screen.getAllByText('25.514,34')).toHaveLength(2);
     expect(screen.getByText('Activa = passiva ✓')).toBeInTheDocument();
     expect(within(screen.getByRole('row', { name: /Debiteuren/ })).getByText('gewijzigd vandaag')).toBeInTheDocument();
+  });
+
+  it('explains the change marker only when posts changed', () => {
+    const { rerender } = render(
+      <BalanceBoard title="Balans einde dag" saldi={OPENING_BALANCE} opening={OPENING_BALANCE} mutated={['kas']} />
+    );
+    const legend = () => screen.queryByText((_, el) => el?.tagName === 'P' && el.textContent === '● gewijzigd vandaag');
+    expect(legend()).toBeInTheDocument();
+    expect(legend()).toHaveAttribute('aria-hidden', 'true');
+    rerender(<BalanceBoard title="Balans einde dag" saldi={OPENING_BALANCE} opening={OPENING_BALANCE} mutated={[]} />);
+    expect(legend()).not.toBeInTheDocument();
+    rerender(<BalanceBoard title="Balans einde dag" saldi={OPENING_BALANCE} opening={OPENING_BALANCE} />);
+    expect(legend()).not.toBeInTheDocument();
+  });
+
+  it('gives the Totaal row a row header', () => {
+    render(<BalanceBoard title="Balans FreshBites" saldi={OPENING_BALANCE} />);
+    for (const table of screen.getAllByRole('table')) {
+      expect(within(table).getByRole('rowheader', { name: 'Totaal' })).toBeInTheDocument();
+    }
   });
 
   it('omits the equality line when the sides differ', () => {
