@@ -15,7 +15,7 @@ import { SimulationGenerator } from '@/engine/SimulationGenerator';
 import { ValidationEngine } from '@/engine/ValidationEngine';
 import { ScoringEngine } from '@/engine/ScoringEngine';
 import { TRANSACTION_POOLS } from '@/data/transaction-pools';
-import { DEFAULT_CONFIG } from '@/utils/constants';
+import { DEFAULT_CONFIG, MAX_ATTEMPTS } from '@/utils/constants';
 
 interface SimulationStore {
   // Current simulation
@@ -174,41 +174,67 @@ export const useSimulationStore = create<SimulationStore>()(
         const validator = new ValidationEngine();
         const result = validator.validate(entry, transaction.correctAnswer, transaction);
 
-        // Update progress
-        progress.attempts += 1;
-        progress.currentEntry = entry;
-        progress.isCorrect = result.isValid;
+        const attempts = progress.attempts + 1;
+        const isFinal = result.isValid || attempts >= MAX_ATTEMPTS;
 
-        if (result.isValid) {
-          progress.status = 'completed';
-          progress.completedAt = new Date();
+        // Stars only for a correct answer; the final wrong attempt earns 0
+        const starsEarned = result.isValid
+          ? new ScoringEngine().calculateStars(
+              attempts,
+              progress.hintsUsed,
+              progress.timeExpired, // Use actual timer expired flag
+              true
+            )
+          : 0;
 
-          // Calculate stars
-          const scorer = new ScoringEngine();
-          progress.starsEarned = scorer.calculateStars(
-            progress.attempts,
-            progress.hintsUsed,
-            progress.timeExpired, // Use actual timer expired flag
-            true
-          );
+        const updatedProgress = {
+          ...progress,
+          attempts,
+          currentEntry: entry,
+          isCorrect: result.isValid,
+          ...(isFinal && { status: 'completed' as const, completedAt: new Date(), starsEarned }),
+        };
 
-          userProgress.totalScore += progress.starsEarned;
-          userProgress.stars = Math.round(userProgress.totalScore * 2) / 2; // Round to nearest 0.5
+        const transactionProgress = {
+          ...userProgress.transactionProgress,
+          [transactionId]: updatedProgress,
+        };
+        let updatedUserProgress = { ...userProgress, transactionProgress };
+
+        if (isFinal) {
+          const totalScore = userProgress.totalScore + starsEarned;
+          updatedUserProgress = {
+            ...updatedUserProgress,
+            totalScore,
+            stars: Math.round(totalScore * 2) / 2, // Round to nearest 0.5
+          };
 
           // Unlock next transaction
           const nextIndex = transaction.transactionNumber;
           if (nextIndex < simulation.transactions.length) {
             const nextTransaction = simulation.transactions[nextIndex];
-            userProgress.transactionProgress[nextTransaction.id].status = 'active';
-            userProgress.currentTransactionIndex = nextIndex;
+            updatedUserProgress = {
+              ...updatedUserProgress,
+              currentTransactionIndex: nextIndex,
+              transactionProgress: {
+                ...transactionProgress,
+                [nextTransaction.id]: {
+                  ...transactionProgress[nextTransaction.id],
+                  status: 'active',
+                },
+              },
+            };
           } else {
             // Simulation complete
-            userProgress.status = 'completed';
-            userProgress.completedAt = new Date();
+            updatedUserProgress = {
+              ...updatedUserProgress,
+              status: 'completed',
+              completedAt: new Date(),
+            };
           }
         }
 
-        set({ userProgress: { ...userProgress } });
+        set({ userProgress: updatedUserProgress });
         get().saveProgress();
 
         return result;
