@@ -54,6 +54,13 @@ interface SimulationStore {
   resetSimulation: () => void;
 }
 
+const EMPTY_RESULT: ValidationResult = {
+  isValid: false,
+  errors: [],
+  balanceCheck: { isBalanced: false, debitTotal: 0, creditTotal: 0 },
+  entryMatches: [],
+};
+
 export const useSimulationStore = create<SimulationStore>()(
   persist(
     (set, get) => ({
@@ -150,24 +157,14 @@ export const useSimulationStore = create<SimulationStore>()(
       submitAnswer: (transactionId, entry) => {
         const { simulation, userProgress } = get();
         if (!simulation || !userProgress) {
-          return {
-            isValid: false,
-            errors: [],
-            balanceCheck: { isBalanced: false, debitTotal: 0, creditTotal: 0 },
-            entryMatches: [],
-          };
+          return EMPTY_RESULT;
         }
 
         const transaction = simulation.transactions.find((t) => t.id === transactionId);
         const progress = userProgress.transactionProgress[transactionId];
 
-        if (!transaction || !progress) {
-          return {
-            isValid: false,
-            errors: [],
-            balanceCheck: { isBalanced: false, debitTotal: 0, creditTotal: 0 },
-            entryMatches: [],
-          };
+        if (!transaction || !progress || progress.status === 'completed') {
+          return EMPTY_RESULT;
         }
 
         // Validate (pass transaction for amount mismatch detection)

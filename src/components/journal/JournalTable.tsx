@@ -56,6 +56,7 @@ export const JournalTable: React.FC<JournalTableProps> = ({ transactionId }) => 
   };
 
   const handleSubmit = () => {
+    if (useSimulationStore.getState().activeModal.type !== 'none') return;
     if (!canSubmit || !transaction) return;
 
     // Convert rows to JournalEntry format

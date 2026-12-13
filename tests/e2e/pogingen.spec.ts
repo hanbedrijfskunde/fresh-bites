@@ -12,3 +12,10 @@ test('drie keer fout bij elke transactie leidt naar het eindscherm', async ({ pa
   await werkdagFoutAfmaken(page);
   await expect(page.getByRole('heading', { name: 'Dag voltooid!' })).toBeVisible();
 });
+
+test('Escape na de derde fout op de laatste transactie leidt naar het eindscherm', async ({ page }) => {
+  await startDag(page);
+  await werkdagFoutAfmaken(page, true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Dag voltooid!' })).toBeVisible();
+});

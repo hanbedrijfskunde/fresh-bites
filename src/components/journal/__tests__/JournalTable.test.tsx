@@ -45,12 +45,30 @@ describe('JournalTable', () => {
     await fillEntries(WRONG);
     await submit();
     expect(modal().content).toMatchObject({ currentAttempt: 1, showSolution: false });
+    useSimulationStore.getState().closeModal();
     await submit();
+    useSimulationStore.getState().closeModal();
     await submit();
     expect(modal().content).toMatchObject({
       currentAttempt: 3,
       showSolution: true,
       solution: tx(0).correctAnswer,
     });
+  });
+
+  it('ignores Boeken while a dialog is open', async () => {
+    await fillEntries(WRONG);
+    useSimulationStore.getState().showModal({
+      type: 'feedback',
+      content: {
+        isCorrect: false,
+        showSolution: false,
+        currentAttempt: 0,
+        maxAttempts: 3,
+        starsEarned: 0,
+      } as never,
+    });
+    await submit();
+    expect(useSimulationStore.getState().userProgress!.transactionProgress[tx(0).id].attempts).toBe(0);
   });
 });

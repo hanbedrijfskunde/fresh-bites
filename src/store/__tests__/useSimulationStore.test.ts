@@ -37,3 +37,27 @@ describe('submitAnswer', () => {
     expect(store().userProgress).not.toBe(before);
   });
 });
+
+describe('submitAnswer on a completed transaction', () => {
+  it('ignores a submit on a completed transaction', () => {
+    for (let n = 0; n < 3; n++) store().submitAnswer(tx(0).id, WRONG);
+    const { attempts, completedAt } = progressOf(0);
+    const { totalScore } = store().userProgress!;
+    const before = store().userProgress;
+    const result = store().submitAnswer(tx(0).id, tx(0).correctAnswer);
+    expect(result.isValid).toBe(false);
+    expect(store().userProgress).toBe(before);
+    expect(progressOf(0).attempts).toBe(attempts);
+    expect(progressOf(0).completedAt).toBe(completedAt);
+    expect(store().userProgress!.totalScore).toBe(totalScore);
+  });
+
+  it('keeps the old progress intact on the final submit', () => {
+    store().submitAnswer(tx(0).id, WRONG);
+    store().submitAnswer(tx(0).id, WRONG);
+    const old = store().userProgress;
+    const clone = structuredClone(old);
+    store().submitAnswer(tx(0).id, WRONG);
+    expect(old).toEqual(clone);
+  });
+});

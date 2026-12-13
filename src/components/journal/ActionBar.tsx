@@ -21,6 +21,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   const progress = userProgress?.transactionProgress[transactionId];
 
   const timeExpired = progress?.timeExpired ?? false;
+  const completed = progress?.status === 'completed';
   const canUseHint = progress && progress.hintsViewed.length < 3 && !timeExpired;
   const nextHintLevel = progress ? (progress.hintsViewed.length + 1) as 1 | 2 | 3 : 1;
 
@@ -62,14 +63,16 @@ export const ActionBar: React.FC<ActionBarProps> = ({
 
       {/* Right side - Submit button and attempt counter */}
       <div className="flex items-center gap-4">
-        <span className="text-sm text-gray-600">
-          Poging {attempts + 1} van {MAX_ATTEMPTS}
-        </span>
+        {!completed && (
+          <span className="text-sm text-gray-600">
+            Poging {attempts + 1} van {MAX_ATTEMPTS}
+          </span>
+        )}
 
         <button
           onClick={onSubmit}
-          disabled={!canSubmit || timeExpired}
-          className={`btn ${canSubmit && !timeExpired ? 'btn-success' : 'btn-disabled'} px-8`}
+          disabled={!canSubmit || timeExpired || completed}
+          className={`btn ${canSubmit && !timeExpired && !completed ? 'btn-success' : 'btn-disabled'} px-8`}
         >
           {timeExpired ? '⏱️ Tijd verstreken' : '✓ Boeken'}
         </button>

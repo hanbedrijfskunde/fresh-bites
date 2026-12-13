@@ -22,7 +22,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, data }) =>
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={data.isCorrect ? handleNext : closeModal} size="md">
+    <Modal isOpen={isOpen} onClose={data.isCorrect || data.showSolution ? handleNext : closeModal} size="md">
       <div className="p-8 text-center">
         {/* Icon */}
         <div className="text-6xl mb-3" aria-hidden="true">

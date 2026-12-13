@@ -18,14 +18,23 @@ export async function boekFout(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Boeken/ }).click();
 }
 
-/** Vijf transacties, elk drie keer fout: de dag loopt zonder punten af. */
-export async function werkdagFoutAfmaken(page: Page): Promise<void> {
+/**
+ * Elke transactie drie keer fout. Met `laatsteDialoogOpen` blijft het laatste
+ * dialoog (derde fout op transactie 5) open, zodat de test zelf kan sluiten.
+ */
+export async function werkdagFoutAfmaken(page: Page, laatsteDialoogOpen = false): Promise<void> {
   for (let transactie = 0; transactie < 5; transactie++) {
     for (let poging = 1; poging <= 3; poging++) {
       await boekFout(page);
       const knop = page.getByRole('button', { name: poging < 3 ? 'Opnieuw proberen' : /Volgende/ });
       await expect(knop).toBeVisible();
+      if (laatsteDialoogOpen && transactie === 4 && poging === 3) return;
       await knop.click();
+      if (poging === 3 && transactie < 4) {
+        // Elke transactie begint met een leeg journaal
+        await expect(page.getByLabel('Debet').first()).toHaveValue('');
+        await expect(page.getByLabel('Selecteer rekening').first()).toHaveValue('');
+      }
     }
   }
 }
