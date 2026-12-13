@@ -16,6 +16,7 @@ const SIDES: { side: BalanceSide; caption: string }[] = [
   { side: 'passiva', caption: 'Passiva' },
 ];
 
+const COL = 'w-[5.25rem] sm:w-24';
 const HEAD = 'w-[5.25rem] px-1 pb-1 text-right text-xs font-normal text-gray-600 sm:w-24 sm:px-2 sm:text-sm';
 
 export function BalanceBoard({ title, saldi, opening, mutated = [] }: BalanceBoardProps) {
@@ -29,10 +30,15 @@ export function BalanceBoard({ title, saldi, opening, mutated = [] }: BalanceBoa
         {SIDES.map(({ side, caption }) => (
           <table key={side} className="w-full table-fixed border-collapse sm:table-auto">
             <caption className="pb-1 text-left text-sm font-medium text-secondary">{caption}</caption>
+            <colgroup>
+              <col />
+              {opening && <col className={COL} />}
+              <col className={COL} />
+            </colgroup>
             <thead>
               <tr>
-                <th scope="col" className="sr-only">
-                  Post
+                <th scope="col">
+                  <span className="sr-only">Post</span>
                 </th>
                 {opening && (
                   <th scope="col" className={HEAD}>

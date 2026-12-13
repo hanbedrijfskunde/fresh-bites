@@ -27,4 +27,25 @@ describe('BalanceBoard', () => {
     render(<BalanceBoard title="Balans FreshBites" saldi={{ ...OPENING_BALANCE, kas: 1 }} />);
     expect(screen.queryByText('Activa = passiva ✓')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['without opening', false],
+    ['with opening', true],
+  ])('keeps every header, body and totals row the same width %s', (_label, withOpening) => {
+    render(
+      <BalanceBoard
+        title="Balans einde dag"
+        saldi={OPENING_BALANCE}
+        opening={withOpening ? OPENING_BALANCE : undefined}
+      />
+    );
+    const expected = withOpening ? 3 : 2;
+    for (const table of screen.getAllByRole('table')) {
+      const rows = within(table).getAllByRole('row');
+      expect(rows.length).toBeGreaterThan(2);
+      for (const row of rows) expect(row.children).toHaveLength(expected);
+      expect(table.querySelectorAll('col')).toHaveLength(expected);
+      for (const th of table.querySelectorAll('thead th')) expect(th).not.toHaveClass('sr-only');
+    }
+  });
 });
