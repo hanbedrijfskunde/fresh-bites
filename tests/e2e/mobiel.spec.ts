@@ -243,6 +243,19 @@ for (const breedte of [360, 390]) {
       }
     });
 
+    test('na Volgende staat de nieuwe opgave in beeld en heeft de kop focus', async ({ page }) => {
+      await beginOefenen(page, 'overslaan');
+      const post = (naam: string) => page.getByRole('button', { name: new RegExp(`^${naam},`) });
+      await post('Bank').click();
+      await post('Kas').click();
+      await post('Kas').click();
+      await page.getByRole('button', { name: 'Controleer' }).click();
+      await page.getByRole('button', { name: 'Volgende' }).click();
+      const kop = page.getByRole('heading', { name: 'Oefenen · opgave 2 van 7' });
+      await expect(kop).toBeFocused();
+      expect((await kop.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    });
+
     test('introkaart 3 past', async ({ page }) => {
       await beginOefenen(page, 'kaart3');
       await expect(page.getByRole('heading', { name: 'Debet en credit.' })).toBeVisible();

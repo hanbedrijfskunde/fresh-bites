@@ -34,6 +34,7 @@ export function BalancePostRow({
         )}
         {name}
         {mutated && <span className="sr-only"> gewijzigd vandaag</span>}
+        {mark && ' '}
         {mark && <span className="ml-2 text-xs">{mark.toUpperCase()}</span>}
       </th>
       {openingCents !== undefined && (

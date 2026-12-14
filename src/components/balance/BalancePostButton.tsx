@@ -33,12 +33,13 @@ export function BalancePostButton({
           ? 'border-error'
           : mark
             ? 'border-bamboo bg-bulb/60'
-            : 'border-transparent hover:bg-lagoon-wash'
+            : 'border-bamboo/40 hover:bg-lagoon-wash'
       }`}
     >
       <span className="min-w-0 flex-1">
         <span className="block">{name}</span>
         {mark && <span className={`block text-xs ${MARK_COLOUR[mark]}`}>{mark.toUpperCase()}</span>}
+        {wrong && <span className="block text-xs font-semibold text-error">klopt niet</span>}
       </span>
       <span className="shrink-0 text-right tabular-nums">
         <PostChange cents={cents} previous={previousCents} />

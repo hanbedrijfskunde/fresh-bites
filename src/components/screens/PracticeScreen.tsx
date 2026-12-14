@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSimulationStore } from '@/store/useSimulationStore';
 import { usePracticeBalance } from '@/store/hooks';
 import { getPracticeItems } from '@/store/practiceItems';
+import { PRACTICE_ITEMS } from '@/data/practice-set';
 import { BalanceBoard } from '@/components/balance/BalanceBoard';
 import { RulesCard } from '@/components/balance/RulesCard';
 import { MessageBubble } from '@/components/messages/MessageBubble';
@@ -10,7 +11,7 @@ import { PracticeFeedback } from '@/components/practice/PracticeFeedback';
 import { AttachmentModal } from '@/components/modals/AttachmentModal';
 import { Modal } from '@/components/common/Modal';
 
-const ITEM_COUNT = getPracticeItems().length;
+const ITEM_COUNT = PRACTICE_ITEMS.length;
 
 export function PracticeScreen() {
   const progress = useSimulationStore((s) => s.practiceProgress);
@@ -26,6 +27,16 @@ export function PracticeScreen() {
   const { saldi, previous } = usePracticeBalance();
   const [rulesOpen, setRulesOpen] = useState(false);
 
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const currentIndex = progress?.currentIndex;
+  const lastIndex = useRef(currentIndex);
+  useEffect(() => {
+    if (lastIndex.current === currentIndex) return;
+    lastIndex.current = currentIndex;
+    window.scrollTo(0, 0);
+    headingRef.current?.focus({ preventScroll: true });
+  }, [currentIndex]);
+
   const item = progress ? getPracticeItems()[progress.currentIndex] : undefined;
   const redirect = !progress ? 'welcome' : !item ? 'practice_done' : null;
   useEffect(() => {
@@ -40,7 +51,11 @@ export function PracticeScreen() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-6 sm:px-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-secondary-deep sm:text-2xl">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-xl font-bold text-secondary-deep focus:outline-none sm:text-2xl"
+        >
           {`Oefenen · opgave ${progress.currentIndex + 1} van ${ITEM_COUNT}`}
         </h1>
         <button type="button" onClick={() => setRulesOpen(true)} className="btn btn-secondary min-h-11 px-5">
@@ -87,14 +102,20 @@ export function PracticeScreen() {
             onCheck={checkPracticeItem}
           />
 
-          {item.hints.slice(0, hintsShown).map((hint, i) => (
-            <p key={i} className="text-hint">
-              <span className="font-semibold">{`Hint ${i + 1}: `}</span>
-              {hint}
-            </p>
-          ))}
+          {feedback && !final && (
+            <PracticeFeedback item={item} stage={feedback.stage} check={feedback.check} onNext={nextPracticeItem} />
+          )}
 
-          {feedback && (
+          <div aria-live="polite" className="space-y-4">
+            {item.hints.slice(0, hintsShown).map((hint, i) => (
+              <p key={i} className="text-hint">
+                <span className="font-semibold">{`Hint ${i + 1}: `}</span>
+                {hint}
+              </p>
+            ))}
+          </div>
+
+          {feedback && final && (
             <PracticeFeedback item={item} stage={feedback.stage} check={feedback.check} onNext={nextPracticeItem} />
           )}
         </div>

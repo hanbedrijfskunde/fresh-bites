@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '@testing-library/react';
 import { act } from 'react';
 import { PracticeScreen } from '@/components/screens/PracticeScreen';
@@ -22,6 +23,18 @@ describe('PracticeScreen', () => {
     render(<PracticeScreen />);
     expect(screen.getByRole('heading', { name: 'Oefenen · opgave 1 van 7' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Bekijk/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('shows the feedback heading before the hint after a wrong check', async () => {
+    showItem(0);
+    render(<PracticeScreen />);
+    await userEvent.dblClick(screen.getByRole('button', { name: /^Bank,/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Kas,/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Controleer' }));
+    const heading = screen.getByRole('heading', { name: 'Nog niet goed.' });
+    const hint = screen.getByText(/Hint 1:/);
+    expect(heading.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 

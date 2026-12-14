@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSimulationStore } from '@/store/useSimulationStore';
-import { getPracticeItems } from '@/store/practiceItems';
+import { PRACTICE_ITEMS } from '@/data/practice-set';
 import truck960 from '@/assets/freshbites-truck-960.webp';
 import truck1600 from '@/assets/freshbites-truck-1600.webp';
 import truck2560 from '@/assets/freshbites-truck-2560.webp';
@@ -10,7 +10,7 @@ const TRUCK_SRCSET = `${truck960} 960w, ${truck1600} 1600w, ${truck2560} 2560w`;
 // React 18 does not know the camelCase prop yet; pass the HTML attribute as-is.
 const HIGH_PRIORITY = { fetchpriority: 'high' } as Record<string, string>;
 
-const PRACTICE_ITEM_COUNT = getPracticeItems().length;
+const PRACTICE_ITEM_COUNT = PRACTICE_ITEMS.length;
 
 const FACTS = [
   { icon: '📊', text: '5 transacties verspreid over één werkdag' },

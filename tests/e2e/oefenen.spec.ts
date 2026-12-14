@@ -33,6 +33,7 @@ test('drie keer fout toont de uitwerking', async ({ page }) => {
   await expect(page.getByText('Waar gaat het geld vandaan en waar komt het terecht? Allebei zijn het bezittingen.')).toBeVisible();
   await controleer.click();
   await expect(post(page, 'Bank')).toHaveAccessibleName(/klopt niet$/);
+  await expect(page.getByText('klopt niet').first()).toBeVisible();
   await expect(page.getByText('Twee activaposten: de ene neemt toe, de andere neemt af.')).toBeVisible();
   await controleer.click();
   await expect(page.getByRole('heading', { name: 'Dit is de uitwerking.' })).toBeVisible();

@@ -147,6 +147,7 @@ describe('BalanceBoard', () => {
         />
       );
       expect(screen.getByRole('button', { name: /^Bank,/ })).toHaveAccessibleName(/klopt niet$/);
+      expect(screen.getByText('klopt niet')).toBeVisible();
     });
 
     it('shows old → new and the difference after a check', () => {
@@ -172,6 +173,8 @@ describe('BalanceBoard', () => {
       expect(
         within(screen.getByRole('row', { name: /Bank/ })).getByText('DEBET')
       ).toBeInTheDocument();
+      const header = within(screen.getByRole('row', { name: /Bank/ })).getByRole('rowheader');
+      expect(header.textContent?.replace(/\s+/g, ' ').trim()).toBe('Bank DEBET');
     });
   });
 });
