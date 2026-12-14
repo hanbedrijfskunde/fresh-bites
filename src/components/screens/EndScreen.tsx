@@ -112,7 +112,7 @@ export const EndScreen: React.FC = () => {
               <p className="text-2xl font-bold text-ink tabular-nums">{hintsUsed}</p>
             </div>
             <div>
-              <p className="text-gray-600">First-try accuracy:</p>
+              <p className="text-gray-600">Score eerste poging:</p>
               <p className="text-2xl font-bold text-ink tabular-nums">
                 {formatPercentage(firstTryCorrect, totalTransactions)}
               </p>
