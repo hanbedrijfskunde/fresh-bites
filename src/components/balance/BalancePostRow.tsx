@@ -10,7 +10,7 @@ interface BalancePostRowProps {
   mark?: Mark;
   previousCents?: number;
   /** Makes a changed post a button that opens its ledger card. */
-  onOpen?: () => void;
+  onOpen?: (opener: HTMLElement) => void;
 }
 
 const AMOUNT = 'px-1 py-2 text-right text-sm tabular-nums sm:px-2 sm:text-base';
@@ -38,7 +38,7 @@ export function BalancePostRow({
         {mutated && onOpen ? (
           <button
             type="button"
-            onClick={onOpen}
+            onClick={(e) => onOpen(e.currentTarget)}
             aria-label={`${name}, begin € ${formatAmountCents(openingCents ?? 0)}, eind € ${formatAmountCents(cents)}, bekijk mutaties`}
             className="inline-flex min-h-11 items-center text-left underline decoration-dotted underline-offset-4"
           >

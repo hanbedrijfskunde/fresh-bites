@@ -14,8 +14,10 @@ import type {
   PracticeProgress,
   PracticeItemProgress,
 } from '@/types';
+import { expectedMarks } from '@/engine/LedgerEngine';
 import {
   canCheck,
+  describeMarks,
   checkMarks,
   feedbackStage,
   toggleMark,
@@ -371,6 +373,7 @@ export const useSimulationStore = create<SimulationStore>()(
             maxAttempts: 3,
             showSolution: true,
             solution: transaction.correctAnswer,
+            balanceLine: describeMarks(expectedMarks(transaction.correctAnswer)),
           },
         });
       },

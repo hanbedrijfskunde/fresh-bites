@@ -27,6 +27,8 @@ function App() {
   // Every screen starts at the top, not at the scroll position of the previous one.
   // Exception: on arrival through ?start=werkdag the welcome screen has just focused the
   // name field and the browser scrolled it into view; scrolling to the top would undo that.
+  // keepFocusScroll is true only until the student leaves the welcome screen, so the focus
+  // from the start link is one-shot.
   const keepFocusScroll = useRef(startTarget === 'werkdag');
   useEffect(() => {
     if (currentScreen !== 'welcome') keepFocusScroll.current = false;
@@ -36,7 +38,7 @@ function App() {
 
   return (
     <>
-      {currentScreen === 'welcome' && <WelcomeScreen focusName={startTarget === 'werkdag'} />}
+      {currentScreen === 'welcome' && <WelcomeScreen focusName={startTarget === 'werkdag' && keepFocusScroll.current} />}
       {currentScreen === 'practice_intro' && <PracticeIntroScreen />}
       {currentScreen === 'practice' && <PracticeScreen />}
       {currentScreen === 'practice_done' && <PracticeDoneScreen />}

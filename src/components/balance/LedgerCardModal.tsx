@@ -7,14 +7,16 @@ import { formatAmountCents } from '@/utils/formatters';
 interface LedgerCardModalProps {
   card: LedgerCard;
   onClose: () => void;
+  /** The element that opened the card; Safari and iOS do not focus a button on click, so activeElement is no fallback there. */
+  opener?: HTMLElement | null;
 }
 
 const AMOUNT = 'whitespace-nowrap text-right tabular-nums';
 
 /** The ledger card of one post. Focus moves to the heading and returns to the opener on close. */
-export function LedgerCardModal({ card, onClose }: LedgerCardModalProps) {
+export function LedgerCardModal({ card, onClose, opener: openerProp }: LedgerCardModalProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const opener = useRef<Element | null>(document.activeElement);
+  const opener = useRef<Element | null>(openerProp ?? document.activeElement);
   const name = BALANCE_POSTS.find((p) => p.id === card.postId)?.name ?? card.postId;
 
   useEffect(() => {

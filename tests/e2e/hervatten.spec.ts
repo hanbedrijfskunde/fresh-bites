@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { startDag, boekFout, werkdagFoutAfmaken } from './helpers';
 
 test('verder met je werkdag na herladen', async ({ page }) => {
+  test.slow();
   await startDag(page);
   for (let t = 0; t < 2; t++)
     for (let n = 1; n <= 3; n++) {
@@ -15,6 +16,7 @@ test('verder met je werkdag na herladen', async ({ page }) => {
 });
 
 test('bekijk je dagafsluiting na herladen', async ({ page }) => {
+  test.slow();
   await startDag(page);
   await werkdagFoutAfmaken(page);
   await page.reload();

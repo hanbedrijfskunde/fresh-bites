@@ -186,7 +186,7 @@ describe('BalanceBoard onOpenPost', () => {
     const day = dayClosing(OPENING_BALANCE, PRD_DAY);
     render(<BalanceBoard title="t" saldi={day.closing} opening={day.opening} mutated={day.mutatedPosts} onOpenPost={onOpenPost} />);
     await userEvent.click(screen.getByRole('button', { name: 'Bank, begin € 4.100,00, eind € 4.331,50, bekijk mutaties' }));
-    expect(onOpenPost).toHaveBeenCalledWith('bank');
+    expect(onOpenPost).toHaveBeenCalledWith('bank', expect.any(HTMLElement));
     expect(screen.queryByRole('button', { name: /^Eigen vermogen/ })).toBeNull();
   });
 });
