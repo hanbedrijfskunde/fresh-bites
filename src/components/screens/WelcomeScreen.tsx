@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSimulationStore } from '@/store/useSimulationStore';
+import { canResumeDay } from '@/engine/resume';
 import { PRACTICE_ITEMS } from '@/data/practice-set';
 import truck960 from '@/assets/freshbites-truck-960.webp';
 import truck1600 from '@/assets/freshbites-truck-1600.webp';
@@ -18,19 +19,30 @@ const FACTS = [
   { icon: '💡', text: 'Gebruik hints als je vastzit (kost wel sterren!)' },
 ];
 
-export const WelcomeScreen: React.FC = () => {
+export const WelcomeScreen: React.FC<{ focusName?: boolean }> = ({ focusName = false }) => {
   const [userId, setUserId] = useState('');
   const [showError, setShowError] = useState(false);
   const { initializeSimulation, goToScreen, startPractice } = useSimulationStore();
   const practiceProgress = useSimulationStore((s) => s.practiceProgress);
   const practiceDone = Boolean(practiceProgress?.completedAt);
+  const userProgress = useSimulationStore((s) => s.userProgress);
+  const simulation = useSimulationStore((s) => s.simulation);
+  const resumable = Boolean(simulation && userProgress && canResumeDay(simulation, userProgress));
+  // A saved werkdag is offered first; it is the one primary action while it is shown.
+  const savedStatus = resumable ? userProgress?.status : undefined;
+  const resumeTarget =
+    savedStatus === 'in_progress'
+      ? { label: 'Verder met je werkdag', screen: 'simulation' as const }
+      : savedStatus === 'completed'
+        ? { label: 'Bekijk je dagafsluiting', screen: 'closing' as const }
+        : null;
   const practiceLabel = `Verder met oefenen · opgave ${(practiceProgress?.currentIndex ?? 0) + 1} van ${PRACTICE_ITEM_COUNT}`;
   // A returning student who finished the practice starts the werkdag; everyone else practises first.
   const practiceButton = (primary: boolean) => (
     <button
       type="button"
       onClick={startPractice}
-      className={`btn ${primary ? 'btn-primary' : 'btn-secondary'} min-h-11 w-full py-3.5 text-lg`}
+      className={`btn ${primary && !resumeTarget ? 'btn-primary' : 'btn-secondary'} min-h-11 w-full py-3.5 text-lg`}
     >
       {practiceProgress && !practiceDone ? practiceLabel : 'Oefenen'}
     </button>
@@ -38,12 +50,16 @@ export const WelcomeScreen: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Focus the name field only where it is already in view (board over the photo).
-  // On smaller screens autofocus would scroll the photo away.
+  // On smaller screens autofocus would scroll the photo away. A start link for the werkdag
+  // (focusName, only until the student leaves the welcome screen) focuses at every width and
+  // lets the browser scroll the field into view.
   useEffect(() => {
-    if (window.matchMedia('(min-width: 1280px)').matches) {
+    if (focusName) {
+      inputRef.current?.focus();
+    } else if (window.matchMedia('(min-width: 1280px)').matches) {
       inputRef.current?.focus({ preventScroll: true });
     }
-  }, []);
+  }, [focusName]);
 
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +115,18 @@ export const WelcomeScreen: React.FC = () => {
             ))}
           </ul>
 
+          {resumeTarget && (
+            <div className="mt-7 xl:mt-5">
+              <button
+                type="button"
+                onClick={() => goToScreen(resumeTarget.screen)}
+                className="btn btn-primary min-h-11 w-full py-3.5 text-lg"
+              >
+                {resumeTarget.label}
+              </button>
+            </div>
+          )}
+
           {!practiceDone && (
             <div className="mt-7 xl:mt-5">
               <p className="mb-2 text-sm font-semibold text-gray-700">Nieuw hier? Begin met oefenen.</p>
@@ -133,7 +161,7 @@ export const WelcomeScreen: React.FC = () => {
 
             <button
               type="submit"
-              className={`btn ${practiceDone ? 'btn-primary' : 'btn-secondary'} mt-5 min-h-11 w-full py-3.5 text-lg`}
+              className={`btn ${practiceDone && !resumeTarget ? 'btn-primary' : 'btn-secondary'} mt-5 min-h-11 w-full py-3.5 text-lg`}
             >
               Start werkdag
             </button>

@@ -117,6 +117,11 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, data }) =>
           </div>
         )}
 
+        {/* Balance posts that change (correct answer or solution) */}
+        {data.balanceLine && (
+          <p className="mb-6 text-ink">Op de balans: {data.balanceLine}</p>
+        )}
+
         {/* Action Buttons */}
         <div className="flex gap-4 justify-center">
           {data.isCorrect ? (

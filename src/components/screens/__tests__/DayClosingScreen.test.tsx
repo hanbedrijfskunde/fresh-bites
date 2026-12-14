@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DayClosingScreen } from '@/components/screens/DayClosingScreen';
 import { OPENING_BALANCE } from '@/data/balance-sheet';
+import { getPoolByTemplateId } from '@/data/transaction-pools';
 import { dayClosing } from '@/engine/LedgerEngine';
 import { formatAmountCents } from '@/utils/formatters';
 import { WRONG, resetStore, store, tx } from '@/test/store';
@@ -74,5 +75,47 @@ describe('DayClosingScreen', () => {
     store().goToScreen('simulation');
     store().finishWorkday();
     expect(store().currentScreen).toBe('simulation');
+  });
+
+  it('opens the ledger card of a changed post and returns focus on close', async () => {
+    render(<DayClosingScreen />);
+    const button = screen.getByRole('button', { name: /^Bank, begin .*bekijk mutaties$/ });
+    await userEvent.click(button);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Bank: mutaties vandaag' })).toHaveFocus();
+    expect(within(dialog).getByText('Beginsaldo')).toBeInTheDocument();
+    expect(within(dialog).getByText('Eindsaldo')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sluiten' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it('returns focus to the post when opening did not focus it (Safari, iOS)', async () => {
+    render(<DayClosingScreen />);
+    const button = screen.getByRole('button', { name: /^Bank, begin .*bekijk mutaties$/ });
+    fireEvent.click(button);
+    expect(button).not.toHaveFocus();
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sluiten' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it('labels the lines of the ledger card with time slot and pool label', async () => {
+    render(<DayClosingScreen />);
+    await userEvent.click(screen.getByRole('button', { name: /^Bank, begin .*bekijk mutaties$/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getAllByText(/^\d\d:\d\d · \S/).length).toBeGreaterThan(0);
+    const first = store().simulation!.transactions.find((t) =>
+      t.correctAnswer.some((e) => e.account.id === 'bank')
+    )!;
+    const pool = getPoolByTemplateId(first.templateId)!;
+    expect(within(dialog).getByText(`${pool.timeSlot} · ${pool.label}`)).toBeInTheDocument();
+  });
+
+  it('closes the ledger card with Escape', async () => {
+    render(<DayClosingScreen />);
+    await userEvent.click(screen.getByRole('button', { name: /^Bank, begin .*bekijk mutaties$/ }));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

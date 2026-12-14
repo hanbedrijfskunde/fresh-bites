@@ -304,6 +304,7 @@ export interface FeedbackModalData {
   showSolution: boolean;
   solution?: JournalEntry[];
   validationResult?: ValidationResult; // Include validation errors for display
+  balanceLine?: string; // Posts that change on the balance, set for a correct answer or the solution
 }
 
 export interface AttachmentModalData {
