@@ -21,13 +21,13 @@ import { startDag, werkdagFoutAfmaken } from './helpers';
  */
 const DATE = new Date('2026-12-11T10:30:00');
 const DOCS: [string, string][] = [
-  ['kassabon groothandel', generateWholesaleReceipt(calculateVat(650, 9, 'incl'), DATE)],
-  ['factuur leverancier', generateSupplierInvoice(calculateVat(750, 9, 'excl'), DATE)],
-  ['verkoopfactuur catering', generateCateringInvoice(calculateVat(550, 9, 'excl'), DATE)],
-  ['kassabon verkoop', generateCashSaleReceipt(calculateVat(400, 9, 'incl'), DATE)],
-  ['factuur software', generateSoftwareInvoice(calculateVat(150, 21, 'incl'), DATE)],
-  ['factuur friteuse', generateEquipmentInvoice(calculateVat(900, 21, 'incl'), 150, DATE)],
-  ['factuur reparatie', generateRepairInvoice(calculateVat(500, 21, 'incl'), 100, DATE)],
+  ['kassabon groothandel', generateWholesaleReceipt(calculateVat(650, 9, 'incl'), DATE, 1234)],
+  ['factuur leverancier', generateSupplierInvoice(calculateVat(750, 9, 'excl'), DATE, 1234)],
+  ['verkoopfactuur catering', generateCateringInvoice(calculateVat(550, 9, 'excl'), DATE, 1234)],
+  ['kassabon verkoop', generateCashSaleReceipt(calculateVat(400, 9, 'incl'), DATE, 1234)],
+  ['factuur software', generateSoftwareInvoice(calculateVat(150, 21, 'incl'), DATE, 1234)],
+  ['factuur friteuse', generateEquipmentInvoice(calculateVat(900, 21, 'incl'), 150, DATE, 1234)],
+  ['factuur reparatie', generateRepairInvoice(calculateVat(500, 21, 'incl'), 100, DATE, 1234)],
 ];
 
 async function openBijlage(page: Page): Promise<Locator> {

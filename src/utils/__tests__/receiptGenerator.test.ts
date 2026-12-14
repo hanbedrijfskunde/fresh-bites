@@ -47,7 +47,7 @@ const CASES: DocumentCase[] = [
     rate: 9,
     basis: 'incl',
     build: buildWholesaleReceipt,
-    render: (vat) => generateWholesaleReceipt(vat, DATE),
+    render: (vat) => generateWholesaleReceipt(vat, DATE, 1234),
   },
   {
     name: 'factuur leverancier (a2)',
@@ -55,7 +55,7 @@ const CASES: DocumentCase[] = [
     rate: 9,
     basis: 'excl',
     build: buildSupplierInvoice,
-    render: (vat) => generateSupplierInvoice(vat, DATE),
+    render: (vat) => generateSupplierInvoice(vat, DATE, 1234),
   },
   {
     name: 'verkoopfactuur advocatenkantoor (b1)',
@@ -63,7 +63,7 @@ const CASES: DocumentCase[] = [
     rate: 9,
     basis: 'excl',
     build: buildCateringInvoice,
-    render: (vat) => generateCateringInvoice(vat, DATE),
+    render: (vat) => generateCateringInvoice(vat, DATE, 1234),
   },
   {
     name: 'kassabon FreshBites, contante verkoop (b2)',
@@ -71,7 +71,7 @@ const CASES: DocumentCase[] = [
     rate: 9,
     basis: 'incl',
     build: buildCashSaleReceipt,
-    render: (vat) => generateCashSaleReceipt(vat, DATE),
+    render: (vat) => generateCashSaleReceipt(vat, DATE, 1234),
   },
   {
     name: 'factuur software-abonnement (c3)',
@@ -79,7 +79,7 @@ const CASES: DocumentCase[] = [
     rate: 21,
     basis: 'incl',
     build: buildSoftwareInvoice,
-    render: (vat) => generateSoftwareInvoice(vat, DATE),
+    render: (vat) => generateSoftwareInvoice(vat, DATE, 1234),
   },
   {
     name: 'factuur keukengigant (d1)',
@@ -87,7 +87,7 @@ const CASES: DocumentCase[] = [
     rate: 21,
     basis: 'incl',
     build: buildEquipmentInvoice,
-    render: (vat) => generateEquipmentInvoice(vat, 150, DATE),
+    render: (vat) => generateEquipmentInvoice(vat, 150, DATE, 1234),
   },
   {
     name: 'reparatiefactuur (d2)',
@@ -95,7 +95,7 @@ const CASES: DocumentCase[] = [
     rate: 21,
     basis: 'incl',
     build: buildRepairInvoice,
-    render: (vat) => generateRepairInvoice(vat, 100, DATE),
+    render: (vat) => generateRepairInvoice(vat, 100, DATE, 1234),
   },
 ];
 
@@ -136,7 +136,7 @@ describe.each(CASES)('$name', ({ amounts, rate, basis, build, render }) => {
 
 describe('verkoopfactuur advocatenkantoor (b1)', () => {
   it('is een factuur van FreshBites aan het advocatenkantoor, geen bestelbon', () => {
-    const html = generateCateringInvoice(calculateVat(450, 9, 'excl'), DATE);
+    const html = generateCateringInvoice(calculateVat(450, 9, 'excl'), DATE, 1234);
     expect(html).toContain('FACTUUR');
     expect(html).not.toContain('BESTELBON');
     expect(html).not.toContain('Factuur volgt');
@@ -144,7 +144,7 @@ describe('verkoopfactuur advocatenkantoor (b1)', () => {
   });
 
   it('noemt een betaaltermijn van 14 dagen, zoals in het chatbericht', () => {
-    const html = generateCateringInvoice(calculateVat(450, 9, 'excl'), DATE);
+    const html = generateCateringInvoice(calculateVat(450, 9, 'excl'), DATE, 1234);
     expect(html).toContain('14 dagen');
     expect(html).toContain('25-12-2026'); // vervaldatum = factuurdatum + 14
   });
