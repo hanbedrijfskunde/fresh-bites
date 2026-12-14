@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSimulationStore } from '@/store/useSimulationStore';
+import { canResumeDay } from '@/engine/resume';
 import { PRACTICE_ITEMS } from '@/data/practice-set';
 import truck960 from '@/assets/freshbites-truck-960.webp';
 import truck1600 from '@/assets/freshbites-truck-1600.webp';
@@ -25,8 +26,10 @@ export const WelcomeScreen: React.FC<{ focusName?: boolean }> = ({ focusName = f
   const practiceProgress = useSimulationStore((s) => s.practiceProgress);
   const practiceDone = Boolean(practiceProgress?.completedAt);
   const userProgress = useSimulationStore((s) => s.userProgress);
+  const simulation = useSimulationStore((s) => s.simulation);
+  const resumable = Boolean(simulation && userProgress && canResumeDay(simulation, userProgress));
   // A saved werkdag is offered first; it is the one primary action while it is shown.
-  const savedStatus = userProgress?.status;
+  const savedStatus = resumable ? userProgress?.status : undefined;
   const resumeTarget =
     savedStatus === 'in_progress'
       ? { label: 'Verder met je werkdag', screen: 'simulation' as const }
@@ -48,7 +51,8 @@ export const WelcomeScreen: React.FC<{ focusName?: boolean }> = ({ focusName = f
 
   // Focus the name field only where it is already in view (board over the photo).
   // On smaller screens autofocus would scroll the photo away. A start link for the werkdag
-  // (focusName) focuses at every width and lets the browser scroll the field into view.
+  // (focusName, only until the student leaves the welcome screen) focuses at every width and
+  // lets the browser scroll the field into view.
   useEffect(() => {
     if (focusName) {
       inputRef.current?.focus();

@@ -46,4 +46,23 @@ describe('WelcomeScreen resume', () => {
     expect(screen.queryByRole('button', { name: 'Verder met je werkdag' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bekijk je dagafsluiting' })).not.toBeInTheDocument();
   });
+
+  it('offers no resume for a stale saved day without BTW', () => {
+    const sim = store().simulation!;
+    useSimulationStore.setState({
+      simulation: {
+        ...sim,
+        transactions: sim.transactions.map((t) => ({
+          ...t,
+          correctAnswer: t.correctAnswer.filter((e) => e.account.id !== 'te_verrekenen_btw'),
+        })),
+      },
+    });
+    withStatus('in_progress');
+    render(<WelcomeScreen />);
+    expect(screen.queryByRole('button', { name: 'Verder met je werkdag' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bekijk je dagafsluiting' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start werkdag' })).toHaveClass('btn-secondary');
+    expect(screen.getByRole('button', { name: 'Oefenen' })).toHaveClass('btn-primary');
+  });
 });
