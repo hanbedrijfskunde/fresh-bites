@@ -19,6 +19,18 @@ describe('journalFormulas', () => {
     expect(evaluateFormula('amount - partial', { amount: 490.5, partial: 230 })).toBe(260.5);
   });
 
+  it('evaluateFormula rounds floating point noise to whole cents', () => {
+    expect(evaluateFormula('amount * 0.35', { amount: 700 })).toBe(245);
+  });
+
+  it('evaluateFormula throws on a typo in the formula', () => {
+    expect(() => evaluateFormula('exl', { amount: 100 })).toThrow(/exl/);
+  });
+
+  it('evaluateFormula throws on a value the item does not have', () => {
+    expect(() => evaluateFormula('excl', { amount: 100 })).toThrow(/excl/);
+  });
+
   it('resolveJournal leaves an empty side null', () => {
     const kas = getAccountById('kas')!;
     expect(

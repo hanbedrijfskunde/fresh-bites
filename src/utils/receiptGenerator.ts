@@ -179,8 +179,8 @@ export const buildWholesaleReceipt = (vat: VatBreakdown): DocumentData => {
   };
 };
 
-export const generateWholesaleReceipt = (vat: VatBreakdown, date: Date): string =>
-  renderReceipt(buildWholesaleReceipt(vat), date, {
+export const generateWholesaleReceipt = (vat: VatBreakdown, date: Date, serial: number): string =>
+  renderReceipt(buildWholesaleReceipt(vat), date, serial, {
     shop: 'Groothandel De Vers',
     color: '#2D5A3D',
     address: 'Kerkstraat 42, 1017 GM Amsterdam',
@@ -193,6 +193,7 @@ export const generateWholesaleReceipt = (vat: VatBreakdown, date: Date): string 
 const renderReceipt = (
   doc: DocumentData,
   date: Date,
+  serial: number,
   shop: {
     shop: string;
     color: string;
@@ -203,7 +204,7 @@ const renderReceipt = (
   }
 ): string => {
   const { vat } = doc;
-  const receiptNumber = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+  const receiptNumber = (serial % 10000).toString().padStart(4, '0');
 
   return `
     <div class="fb-doc" style="font-family: 'Courier New', monospace; padding: 30px; max-width: 450px; margin: 0 auto; background: white; border: 2px solid #333; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">${SMAL_SCHERM}
@@ -309,8 +310,8 @@ export const buildCashSaleReceipt = (vat: VatBreakdown): DocumentData => {
   };
 };
 
-export const generateCashSaleReceipt = (vat: VatBreakdown, date: Date): string =>
-  renderReceipt(buildCashSaleReceipt(vat), date, {
+export const generateCashSaleReceipt = (vat: VatBreakdown, date: Date, serial: number): string =>
+  renderReceipt(buildCashSaleReceipt(vat), date, serial, {
     shop: 'FreshBites',
     color: '#FF6B35',
     address: 'Food truck · Marktplein Amsterdam',
@@ -333,9 +334,9 @@ export const buildSoftwareInvoice = (vat: VatBreakdown): DocumentData => ({
   ],
 });
 
-export const generateSoftwareInvoice = (vat: VatBreakdown, date: Date): string => {
+export const generateSoftwareInvoice = (vat: VatBreakdown, date: Date, serial: number): string => {
   const doc = buildSoftwareInvoice(vat);
-  const invoiceNumber = `BW-${formatDate(date, 'yyyyMM')}-${Math.floor(Math.random() * 100000)
+  const invoiceNumber = `BW-${formatDate(date, 'yyyyMM')}-${(serial % 100000)
     .toString()
     .padStart(5, '0')}`;
   const period = date.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
@@ -405,9 +406,9 @@ export const buildSupplierInvoice = (vat: VatBreakdown): DocumentData => ({
   ],
 });
 
-export const generateSupplierInvoice = (vat: VatBreakdown, date: Date): string => {
+export const generateSupplierInvoice = (vat: VatBreakdown, date: Date, serial: number): string => {
   const doc = buildSupplierInvoice(vat);
-  const invoiceNumber = `${formatDate(date, 'yyyy')}-${Math.floor(Math.random() * 1000)
+  const invoiceNumber = `${formatDate(date, 'yyyy')}-${(serial % 1000)
     .toString()
     .padStart(3, '0')}`;
   const paymentDue = addDays(date, 30);
@@ -502,9 +503,9 @@ export const buildCateringInvoice = (vat: VatBreakdown): DocumentData => {
   return { vat, pricesIncludeVat: false, lines: [sandwiches, salads, drinks, delivery] };
 };
 
-export const generateCateringInvoice = (vat: VatBreakdown, date: Date): string => {
+export const generateCateringInvoice = (vat: VatBreakdown, date: Date, serial: number): string => {
   const doc = buildCateringInvoice(vat);
-  const invoiceNumber = `FB-${formatDate(date, 'yyyyMMdd')}-${Math.floor(Math.random() * 100)
+  const invoiceNumber = `FB-${formatDate(date, 'yyyyMMdd')}-${(serial % 100)
     .toString()
     .padStart(2, '0')}`;
   const paymentDue = addDays(date, 14);
@@ -586,10 +587,11 @@ export const buildEquipmentInvoice = (vat: VatBreakdown): DocumentData => ({
 export const generateEquipmentInvoice = (
   vat: VatBreakdown,
   partial: number,
-  date: Date
+  date: Date,
+  serial: number
 ): string => {
   const doc = buildEquipmentInvoice(vat);
-  const invoiceNumber = `KG-${formatDate(date, 'yyyy')}-${Math.floor(Math.random() * 10000)
+  const invoiceNumber = `KG-${formatDate(date, 'yyyy')}-${(serial % 10000)
     .toString()
     .padStart(4, '0')}`;
 
@@ -708,9 +710,9 @@ export const buildRepairInvoice = (vat: VatBreakdown): DocumentData => {
   };
 };
 
-export const generateRepairInvoice = (vat: VatBreakdown, partial: number, date: Date): string => {
+export const generateRepairInvoice = (vat: VatBreakdown, partial: number, date: Date, serial: number): string => {
   const doc = buildRepairInvoice(vat);
-  const invoiceNumber = `REP-${formatDate(date, 'yyyyMM')}-${Math.floor(Math.random() * 1000)
+  const invoiceNumber = `REP-${formatDate(date, 'yyyyMM')}-${(serial % 1000)
     .toString()
     .padStart(3, '0')}`;
 

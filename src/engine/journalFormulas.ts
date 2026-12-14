@@ -47,17 +47,21 @@ export function evaluateFormula(formula: FormulaString, values: FormulaValues): 
     }
   }
 
+  let result: unknown;
   try {
     // Safely evaluate simple arithmetic expressions
     // This handles: "amount", "partial", "amount - partial"
     // eslint-disable-next-line no-eval
-    const result = eval(expression);
-    // Afronden op hele centen, zodat bijv. 490.5 - 230 geen zwevendekommaruis geeft
-    return typeof result === 'number' ? fromCents(toCents(result)) : 0;
+    result = eval(expression);
   } catch (error) {
-    console.error('Formula evaluation error:', formula, error);
-    return 0;
+    // An unknown identifier (typo, or excl on an item without VAT) must not silently become 0.
+    throw new Error(`Formula "${formula}" cannot be evaluated: ${String(error)}`);
   }
+  if (typeof result !== 'number' || !Number.isFinite(result)) {
+    throw new Error(`Formula "${formula}" does not give a finite number`);
+  }
+  // Afronden op hele centen, zodat bijv. 490.5 - 230 geen zwevendekommaruis geeft
+  return fromCents(toCents(result));
 }
 
 /**

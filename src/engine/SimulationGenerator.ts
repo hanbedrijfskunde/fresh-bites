@@ -8,15 +8,7 @@ import type {
   AmountRange,
   Hint,
 } from '@/types';
-import {
-  generateWholesaleReceipt,
-  generateSupplierInvoice,
-  generateCateringInvoice,
-  generateEquipmentInvoice,
-  generateRepairInvoice,
-  generateCashSaleReceipt,
-  generateSoftwareInvoice,
-} from '@/utils/receiptGenerator';
+import { DOCUMENT_FOR_TEMPLATE, documentSerial, renderDocument } from '@/utils/attachments';
 import { calculateVat, isVatConsistent } from '@/utils/vat';
 import { buildFormulaValues, resolveJournal } from './journalFormulas';
 
@@ -218,29 +210,13 @@ export class SimulationGenerator {
 
       // Alle bonnen en facturen tonen BTW; zonder BTW-instelling geen bijlage
       if (vat) {
-        switch (template.id) {
-          case 'a1_voorraad_contant':
-            htmlContent = generateWholesaleReceipt(vat, transactionDate);
-            break;
-          case 'a2_voorraad_rekening':
-            htmlContent = generateSupplierInvoice(vat, transactionDate);
-            break;
-          case 'b1_verkoop_factuur':
-            htmlContent = generateCateringInvoice(vat, transactionDate);
-            break;
-          case 'b2_verkoop_contant':
-            htmlContent = generateCashSaleReceipt(vat, transactionDate);
-            break;
-          case 'c3_software':
-            htmlContent = generateSoftwareInvoice(vat, transactionDate);
-            break;
-          case 'd1_inventaris_split':
-            htmlContent = generateEquipmentInvoice(vat, partial!, transactionDate);
-            break;
-          case 'd2_reparatie_split':
-            htmlContent = generateRepairInvoice(vat, partial!, transactionDate);
-            break;
-        }
+        htmlContent = renderDocument(
+          DOCUMENT_FOR_TEMPLATE[template.id],
+          vat,
+          transactionDate,
+          documentSerial(`${this.seed}-${template.id}`),
+          partial
+        );
       }
 
       attachment = {

@@ -5,7 +5,8 @@ interface BalanceTotalsProps {
   openingCents?: number;
 }
 
-const AMOUNT = 'w-[5.25rem] border-t-2 border-bamboo px-1 py-2 text-right text-sm tabular-nums sm:w-24 sm:px-2 sm:text-base';
+const AMOUNT =
+  'border-t-2 border-bamboo px-1 py-2 text-right text-sm tabular-nums sm:px-2 sm:text-base';
 
 /** Totaalregel van één kant. De eerste cel is een rowheader, zodat een schermlezer "Totaal" bij het bedrag noemt. */
 export function BalanceTotals({ cents, openingCents }: BalanceTotalsProps) {
@@ -18,7 +19,9 @@ export function BalanceTotals({ cents, openingCents }: BalanceTotalsProps) {
         >
           Totaal
         </th>
-        {openingCents !== undefined && <td className={`${AMOUNT} text-gray-600`}>{formatAmountCents(openingCents)}</td>}
+        {openingCents !== undefined && (
+          <td className={`${AMOUNT} text-gray-600`}>{formatAmountCents(openingCents)}</td>
+        )}
         <td className={`${AMOUNT} text-ink`}>{formatAmountCents(cents)}</td>
       </tr>
     </tfoot>

@@ -1,5 +1,11 @@
+import { useState } from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { BalanceMarks } from '@/types';
+import { getAccountById } from '@/data/accounts';
+import { applyEntries } from '@/engine/LedgerEngine';
+import { toggleMark } from '@/engine/PracticeEngine';
 import { BalanceBoard } from '@/components/balance/BalanceBoard';
 import { OPENING_BALANCE } from '@/data/balance-sheet';
 import { dayClosing } from '@/engine/LedgerEngine';
@@ -10,30 +16,64 @@ describe('BalanceBoard', () => {
     render(<BalanceBoard title="Balans FreshBites" saldi={OPENING_BALANCE} />);
     const bodyHeaders = screen.getAllByRole('rowheader').filter((h) => h.closest('tbody'));
     expect(bodyHeaders.map((h) => h.textContent)).toEqual([
-      'Inventaris', 'Voorraad', 'Debiteuren', 'Bank', 'Kas', 'Eigen vermogen', 'Resultaat vandaag', 'Crediteuren', 'Te verrekenen BTW',
+      'Inventaris',
+      'Voorraad',
+      'Debiteuren',
+      'Bank',
+      'Kas',
+      'Eigen vermogen',
+      'Resultaat vandaag',
+      'Crediteuren',
+      'Te verrekenen BTW',
     ]);
     expect(screen.getByRole('row', { name: /Bank/ })).toHaveTextContent('4.100,00');
   });
 
   it('shows begin and end per post, equal totals and changed posts', () => {
     const day = dayClosing(OPENING_BALANCE, PRD_DAY);
-    render(<BalanceBoard title="Balans einde dag" saldi={day.closing} opening={day.opening} mutated={day.mutatedPosts} />);
+    render(
+      <BalanceBoard
+        title="Balans einde dag"
+        saldi={day.closing}
+        opening={day.opening}
+        mutated={day.mutatedPosts}
+      />
+    );
     expect(screen.getByRole('row', { name: /Bank/ })).toHaveTextContent(/4\.100,00.*4\.331,50/);
     expect(screen.getAllByText('25.514,34')).toHaveLength(2);
     expect(screen.getByText('Activa = passiva ✓')).toBeInTheDocument();
-    expect(within(screen.getByRole('row', { name: /Debiteuren/ })).getByText('gewijzigd vandaag')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('row', { name: /Debiteuren/ })).getByText('gewijzigd vandaag')
+    ).toBeInTheDocument();
   });
 
   it('explains the change marker only when posts changed', () => {
     const { rerender } = render(
-      <BalanceBoard title="Balans einde dag" saldi={OPENING_BALANCE} opening={OPENING_BALANCE} mutated={['kas']} />
+      <BalanceBoard
+        title="Balans einde dag"
+        saldi={OPENING_BALANCE}
+        opening={OPENING_BALANCE}
+        mutated={['kas']}
+      />
     );
-    const legend = () => screen.queryByText((_, el) => el?.tagName === 'P' && el.textContent === '● gewijzigd vandaag');
+    const legend = () =>
+      screen.queryByText(
+        (_, el) => el?.tagName === 'P' && el.textContent === '● gewijzigd vandaag'
+      );
     expect(legend()).toBeInTheDocument();
     expect(legend()).toHaveAttribute('aria-hidden', 'true');
-    rerender(<BalanceBoard title="Balans einde dag" saldi={OPENING_BALANCE} opening={OPENING_BALANCE} mutated={[]} />);
+    rerender(
+      <BalanceBoard
+        title="Balans einde dag"
+        saldi={OPENING_BALANCE}
+        opening={OPENING_BALANCE}
+        mutated={[]}
+      />
+    );
     expect(legend()).not.toBeInTheDocument();
-    rerender(<BalanceBoard title="Balans einde dag" saldi={OPENING_BALANCE} opening={OPENING_BALANCE} />);
+    rerender(
+      <BalanceBoard title="Balans einde dag" saldi={OPENING_BALANCE} opening={OPENING_BALANCE} />
+    );
     expect(legend()).not.toBeInTheDocument();
   });
 
@@ -68,5 +108,73 @@ describe('BalanceBoard', () => {
       expect(table.querySelectorAll('col')).toHaveLength(expected);
       for (const th of table.querySelectorAll('thead th')) expect(th).not.toHaveClass('sr-only');
     }
+  });
+
+  describe('practice mode', () => {
+    function Toggling() {
+      const [marks, setMarks] = useState<BalanceMarks>({});
+      return (
+        <BalanceBoard
+          title="Balans FreshBites"
+          saldi={OPENING_BALANCE}
+          marks={marks}
+          onToggle={(id) => setMarks((m) => toggleMark(m, id))}
+        />
+      );
+    }
+
+    it('cycles a post through debet, credit and niks, and announces it (TC-19)', async () => {
+      render(<Toggling />);
+      const bank = () => screen.getByRole('button', { name: /^Bank,/ });
+      await userEvent.click(bank());
+      expect(bank()).toHaveAccessibleName('Bank, € 4.100,00, debet');
+      expect(screen.getByRole('status')).toHaveTextContent('Bank: debet');
+      await userEvent.click(bank());
+      expect(bank()).toHaveAccessibleName('Bank, € 4.100,00, credit');
+      await userEvent.click(bank());
+      expect(bank()).toHaveAccessibleName('Bank, € 4.100,00, niks');
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+    });
+
+    it('adds "klopt niet" to posts marked wrong', () => {
+      render(
+        <BalanceBoard
+          title="t"
+          saldi={OPENING_BALANCE}
+          marks={{ bank: 'credit' }}
+          onToggle={() => {}}
+          wrong={['bank']}
+        />
+      );
+      expect(screen.getByRole('button', { name: /^Bank,/ })).toHaveAccessibleName(/klopt niet$/);
+      expect(screen.getByText('klopt niet')).toBeVisible();
+    });
+
+    it('shows old → new and the difference after a check', () => {
+      const o1 = [
+        { account: getAccountById('bank')!, debit: 500, credit: null },
+        { account: getAccountById('kas')!, debit: null, credit: 500 },
+      ];
+      render(
+        <BalanceBoard
+          title="t"
+          saldi={applyEntries(OPENING_BALANCE, o1)}
+          previous={OPENING_BALANCE}
+        />
+      );
+      expect(screen.getByText('4.100,00 → 4.600,00')).toBeInTheDocument();
+      expect(screen.getByText('+ 500,00')).toBeInTheDocument();
+      expect(screen.getByText(/^− .*,00$/)).toBeInTheDocument();
+    });
+
+    it('shows the mark as a word without onToggle', () => {
+      render(<BalanceBoard title="t" saldi={OPENING_BALANCE} marks={{ bank: 'debet' }} />);
+      expect(screen.queryAllByRole('button')).toHaveLength(0);
+      expect(
+        within(screen.getByRole('row', { name: /Bank/ })).getByText('DEBET')
+      ).toBeInTheDocument();
+      const header = within(screen.getByRole('row', { name: /Bank/ })).getByRole('rowheader');
+      expect(header.textContent?.replace(/\s+/g, ' ').trim()).toBe('Bank DEBET');
+    });
   });
 });

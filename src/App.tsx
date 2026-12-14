@@ -2,6 +2,9 @@
 import { useEffect } from 'react';
 import { WelcomeScreen } from './components/screens/WelcomeScreen';
 import { SimulationScreen } from './components/screens/SimulationScreen';
+import { PracticeIntroScreen } from './components/screens/PracticeIntroScreen';
+import { PracticeScreen } from './components/screens/PracticeScreen';
+import { PracticeDoneScreen } from './components/screens/PracticeDoneScreen';
 import { DayClosingScreen } from './components/screens/DayClosingScreen';
 import { EndScreen } from './components/screens/EndScreen';
 import { ReviewModeScreen } from './components/screens/ReviewModeScreen';
@@ -18,6 +21,9 @@ function App() {
   return (
     <>
       {currentScreen === 'welcome' && <WelcomeScreen />}
+      {currentScreen === 'practice_intro' && <PracticeIntroScreen />}
+      {currentScreen === 'practice' && <PracticeScreen />}
+      {currentScreen === 'practice_done' && <PracticeDoneScreen />}
       {currentScreen === 'simulation' && <SimulationScreen />}
       {currentScreen === 'closing' && <DayClosingScreen />}
       {currentScreen === 'end' && <EndScreen />}

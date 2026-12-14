@@ -5,7 +5,7 @@ export async function startDag(page: Page): Promise<void> {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByLabel('Voornaam').fill('Test');
-  await page.getByRole('button', { name: 'Start dag' }).click();
+  await page.getByRole('button', { name: 'Start werkdag' }).click();
 }
 
 /** Boekt Kas debet 1 / Bank credit 1: nooit goed, wel in balans. */
