@@ -9,6 +9,8 @@ const VOORRAAD: Account = { id: 'voorraad', name: 'Voorraad', type: 'activa', ca
 const OMZET: Account = { id: 'omzet', name: 'Omzet', type: 'opbrengsten', category: 'credit' };
 const CREDITEUREN: Account = { id: 'crediteuren', name: 'Crediteuren', type: 'passiva', category: 'credit' };
 const BTW: Account = { id: 'te_verrekenen_btw', name: 'Te verrekenen BTW', type: 'passiva', category: 'credit' };
+const INVENTARIS: Account = { id: 'inventaris', name: 'Inventaris', type: 'activa', category: 'debit' };
+const OVERIGE_KOSTEN: Account = { id: 'overige_kosten', name: 'Overige kosten', type: 'kosten', category: 'debit' };
 
 describe('ValidationEngine', () => {
   const validator = new ValidationEngine();
@@ -301,6 +303,75 @@ describe('ValidationEngine', () => {
       expect(result.errors).not.toContainEqual(
         expect.objectContaining({ type: 'AMOUNT_MISMATCH' })
       );
+    });
+
+    describe('bij een gesplitste aankoop incl. BTW (d1 frituurpan, d2 reparatie)', () => {
+      // Factuur: € 605 incl. 21% = € 500 excl. + € 105 BTW; € 180 contant, rest € 425.
+      // Chat noemt € 645: € 533,06 excl. + € 111,94 BTW; rest 645 − 180 = € 465.
+      const correctAnswer: JournalEntry[] = [
+        { account: INVENTARIS, debit: 500, credit: null },
+        { account: BTW, debit: 105, credit: null },
+        { account: KAS, debit: null, credit: 180 },
+        { account: CREDITEUREN, debit: null, credit: 425 },
+      ];
+      const transaction = {
+        hasAmountMismatch: true,
+        displayAmount: 645,
+        actualAmount: 605,
+        generatedAmounts: { amount: 605, partial: 180 },
+        vat: { rate: 21, basis: 'incl', excl: 500, btw: 105, incl: 605 },
+      } as GeneratedTransaction;
+
+      it('wijst op de factuur als de student de hele post vanuit het chatbedrag rekent', () => {
+        const userEntry: JournalEntry[] = [
+          { account: INVENTARIS, debit: 533.06, credit: null },
+          { account: BTW, debit: 111.94, credit: null },
+          { account: KAS, debit: null, credit: 180 },
+          { account: CREDITEUREN, debit: null, credit: 465 },
+        ];
+
+        const result = validator.validate(userEntry, correctAnswer, transaction);
+        expect(result.errors[0].type).toBe('AMOUNT_MISMATCH');
+        expect(result.errors[0].message).toContain('645,00');
+        expect(result.errors[0].message).toContain('605,00');
+      });
+
+      it.each([
+        ['excl. BTW', 0, { account: INVENTARIS, debit: 533.06, credit: null }],
+        ['BTW', 1, { account: BTW, debit: 111.94, credit: null }],
+        ['restschuld', 3, { account: CREDITEUREN, debit: null, credit: 465 }],
+      ])('herkent een %s die uit het chatbedrag komt', (_label, row, chatRow) => {
+        const userEntry = correctAnswer.map((entry, i) => (i === row ? chatRow : entry));
+
+        const result = validator.validate(userEntry, correctAnswer, transaction);
+        expect(result.errors[0].type).toBe('AMOUNT_MISMATCH');
+      });
+
+      it('geeft geen chatmelding als een factuurbedrag toevallig gelijk is aan een chatbedrag', () => {
+        // Chat € 650 met € 150 contant: chat-rest 650 − 150 = € 500 = excl. op de factuur.
+        // De student gebruikt alleen factuurbedragen, maar kiest de verkeerde rekening.
+        const factuur: JournalEntry[] = [
+          { account: INVENTARIS, debit: 500, credit: null },
+          { account: BTW, debit: 105, credit: null },
+          { account: KAS, debit: null, credit: 150 },
+          { account: CREDITEUREN, debit: null, credit: 455 },
+        ];
+        const userEntry: JournalEntry[] = [
+          { account: OVERIGE_KOSTEN, debit: 500, credit: null },
+          ...factuur.slice(1),
+        ];
+        const coincidence = {
+          ...transaction,
+          displayAmount: 650,
+          generatedAmounts: { amount: 605, partial: 150 },
+        } as GeneratedTransaction;
+
+        const result = validator.validate(userEntry, factuur, coincidence);
+        expect(result.isValid).toBe(false);
+        expect(result.errors).not.toContainEqual(
+          expect.objectContaining({ type: 'AMOUNT_MISMATCH' })
+        );
+      });
     });
   });
 
