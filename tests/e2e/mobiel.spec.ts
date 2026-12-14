@@ -208,3 +208,65 @@ for (const breedte of [360, 390]) {
     }
   });
 }
+
+async function zijwaartsSchuiven(page: Page): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+}
+
+async function beginOefenen(page: Page, introKaarten: 'overslaan' | 'kaart3') {
+  await page.goto('/fresh-bites/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'Oefenen' }).click();
+  if (introKaarten === 'overslaan') {
+    await page.getByRole('button', { name: 'Overslaan' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Volgende' }).click();
+    await page.getByRole('button', { name: 'Volgende' }).click();
+  }
+}
+
+for (const breedte of [360, 390]) {
+  test.describe(`oefenen op ${breedte} px`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: breedte, height: 844 });
+    });
+
+    test('opgave 1: geen zijwaarts schuiven, posten minstens 44 px hoog', async ({ page }) => {
+      await beginOefenen(page, 'overslaan');
+      await expect(page.getByText('Oefenen · opgave 1 van 7')).toBeVisible();
+      expect(await zijwaartsSchuiven(page), 'zijwaarts schuiven').toBeLessThanOrEqual(0);
+      const posten = page.getByRole('button', { name: /^[^,]+, € .*, (niks|debet|credit)$/ });
+      expect(await posten.count()).toBeGreaterThan(0);
+      for (const post of await posten.all()) {
+        expect((await post.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test('introkaart 3 past', async ({ page }) => {
+      await beginOefenen(page, 'kaart3');
+      await expect(page.getByRole('heading', { name: 'Debet en credit.' })).toBeVisible();
+      expect(await zijwaartsSchuiven(page), 'zijwaarts schuiven').toBeLessThanOrEqual(0);
+    });
+
+    test('Regels past', async ({ page }) => {
+      await beginOefenen(page, 'overslaan');
+      await page.getByRole('button', { name: 'Regels' }).click();
+      await expect(page.getByRole('heading', { name: 'Debet en credit.' })).toBeVisible();
+      expect(await zijwaartsSchuiven(page), 'zijwaarts schuiven').toBeLessThanOrEqual(0);
+      await page.getByRole('button', { name: 'Sluiten' }).click();
+      await expect(page.getByRole('heading', { name: 'Debet en credit.' })).toBeHidden();
+    });
+
+    test('oud en nieuw saldo na een goed antwoord past', async ({ page }) => {
+      await beginOefenen(page, 'overslaan');
+      const post = (naam: string) => page.getByRole('button', { name: new RegExp(`^${naam},`) });
+      await post('Bank').click();
+      await post('Kas').click();
+      await post('Kas').click();
+      await page.getByRole('button', { name: 'Controleer' }).click();
+      await expect(page.getByText('4.100,00 → 4.600,00')).toBeVisible();
+      expect(await zijwaartsSchuiven(page), 'zijwaarts schuiven').toBeLessThanOrEqual(0);
+    });
+  });
+}

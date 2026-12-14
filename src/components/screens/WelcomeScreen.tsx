@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSimulationStore } from '@/store/useSimulationStore';
+import { getPracticeItems } from '@/store/practiceItems';
 import truck960 from '@/assets/freshbites-truck-960.webp';
 import truck1600 from '@/assets/freshbites-truck-1600.webp';
 import truck2560 from '@/assets/freshbites-truck-2560.webp';
@@ -8,6 +9,8 @@ const TRUCK_SRCSET = `${truck960} 960w, ${truck1600} 1600w, ${truck2560} 2560w`;
 
 // React 18 does not know the camelCase prop yet; pass the HTML attribute as-is.
 const HIGH_PRIORITY = { fetchpriority: 'high' } as Record<string, string>;
+
+const PRACTICE_ITEM_COUNT = getPracticeItems().length;
 
 const FACTS = [
   { icon: '📊', text: '5 transacties verspreid over één werkdag' },
@@ -18,7 +21,20 @@ const FACTS = [
 export const WelcomeScreen: React.FC = () => {
   const [userId, setUserId] = useState('');
   const [showError, setShowError] = useState(false);
-  const { initializeSimulation, goToScreen } = useSimulationStore();
+  const { initializeSimulation, goToScreen, startPractice } = useSimulationStore();
+  const practiceProgress = useSimulationStore((s) => s.practiceProgress);
+  const practiceDone = Boolean(practiceProgress?.completedAt);
+  const practiceLabel = `Verder met oefenen · opgave ${(practiceProgress?.currentIndex ?? 0) + 1} van ${PRACTICE_ITEM_COUNT}`;
+  // A returning student who finished the practice starts the werkdag; everyone else practises first.
+  const practiceButton = (primary: boolean) => (
+    <button
+      type="button"
+      onClick={startPractice}
+      className={`btn ${primary ? 'btn-primary' : 'btn-secondary'} min-h-11 w-full py-3.5 text-lg`}
+    >
+      {practiceProgress && !practiceDone ? practiceLabel : 'Oefenen'}
+    </button>
+  );
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Focus the name field only where it is already in view (board over the photo).
@@ -83,7 +99,14 @@ export const WelcomeScreen: React.FC = () => {
             ))}
           </ul>
 
-          <form onSubmit={handleStart} noValidate className="mt-7 xl:mt-5">
+          {!practiceDone && (
+            <div className="mt-7 xl:mt-5">
+              <p className="mb-2 text-sm font-semibold text-gray-700">Nieuw hier? Begin met oefenen.</p>
+              {practiceButton(true)}
+            </div>
+          )}
+
+          <form onSubmit={handleStart} noValidate className="mt-6 xl:mt-5">
             <label htmlFor="userId" className="block text-sm font-semibold text-gray-700">
               Voornaam
             </label>
@@ -108,10 +131,15 @@ export const WelcomeScreen: React.FC = () => {
               </p>
             )}
 
-            <button type="submit" className="btn btn-primary mt-5 w-full py-3.5 text-lg">
-              Start dag
+            <button
+              type="submit"
+              className={`btn ${practiceDone ? 'btn-primary' : 'btn-secondary'} mt-5 min-h-11 w-full py-3.5 text-lg`}
+            >
+              Start werkdag
             </button>
           </form>
+
+          {practiceDone && <div className="mt-3">{practiceButton(false)}</div>}
 
           <p className="mt-4 text-center text-sm text-gray-600">Veel succes! 🤙</p>
         </div>
