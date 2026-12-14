@@ -48,6 +48,14 @@ export const ACCOUNTS: Account[] = [
     category: 'credit',
   },
 
+  // Equity (Eigen vermogen): not offered in the werkdag dropdown
+  {
+    id: 'eigen_vermogen',
+    name: 'Eigen vermogen',
+    type: 'eigen_vermogen',
+    category: 'credit',
+  },
+
   // Revenue (Opbrengsten)
   {
     id: 'omzet',

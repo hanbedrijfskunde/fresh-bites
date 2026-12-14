@@ -1,12 +1,10 @@
 import seedrandom from 'seedrandom';
 import type {
-  JournalEntryTemplate,
   Simulation,
   SimulationConfig,
   TransactionPool,
   TransactionTemplate,
   GeneratedTransaction,
-  JournalEntry,
   AmountRange,
   Hint,
 } from '@/types';
@@ -19,7 +17,8 @@ import {
   generateCashSaleReceipt,
   generateSoftwareInvoice,
 } from '@/utils/receiptGenerator';
-import { calculateVat, fromCents, isVatConsistent, toCents } from '@/utils/vat';
+import { calculateVat, isVatConsistent } from '@/utils/vat';
+import { buildFormulaValues, resolveJournal } from './journalFormulas';
 
 export class SimulationGenerator {
   private rng: seedrandom.PRNG;
@@ -203,20 +202,10 @@ export class SimulationGenerator {
       : undefined;
 
     // Alle bedragen die formules en hints mogen gebruiken
-    const values: Record<string, number | undefined> = {
-      amount: actualAmount,
-      partial,
-      excl: vat?.excl,
-      btw: vat?.btw,
-      incl: vat?.incl,
-      rest:
-        partial !== undefined
-          ? fromCents(toCents(vat?.incl ?? actualAmount) - toCents(partial))
-          : undefined,
-    };
+    const values = buildFormulaValues(actualAmount, vat, partial);
 
     // Generate correct answer using ACTUAL amounts (always correct)
-    const correctAnswer = this.generateCorrectAnswer(template.correctAnswerTemplate, values);
+    const correctAnswer = resolveJournal(template.correctAnswerTemplate, values);
 
     // Fill hints with ACTUAL amounts, in Dutch notation (hints should guide to correct answer)
     const hints = this.fillHints(template.hints, values);
@@ -323,50 +312,6 @@ export class SimulationGenerator {
     }
 
     return result;
-  }
-
-  /**
-   * Generate correct journal entries from template
-   */
-  private generateCorrectAnswer(
-    templates: JournalEntryTemplate[],
-    values: Record<string, number | undefined>
-  ): JournalEntry[] {
-    return templates.map((template) => ({
-      account: template.account,
-      debit: template.debitFormula ? this.evaluateFormula(template.debitFormula, values) : null,
-      credit: template.creditFormula ? this.evaluateFormula(template.creditFormula, values) : null,
-    }));
-  }
-
-  /**
-   * Evaluate formula string with values
-   */
-  private evaluateFormula(
-    formula: string,
-    values: Record<string, number | undefined>
-  ): number {
-    let expression = formula;
-
-    // Replace variable names with their values
-    for (const [key, value] of Object.entries(values)) {
-      if (value !== undefined) {
-        const regex = new RegExp(`\\b${key}\\b`, 'g');
-        expression = expression.replace(regex, value.toString());
-      }
-    }
-
-    try {
-      // Safely evaluate simple arithmetic expressions
-      // This handles: "amount", "partial", "amount - partial"
-      // eslint-disable-next-line no-eval
-      const result = eval(expression);
-      // Afronden op hele centen, zodat bijv. 490.5 - 230 geen zwevendekommaruis geeft
-      return typeof result === 'number' ? fromCents(toCents(result)) : 0;
-    } catch (error) {
-      console.error('Formula evaluation error:', formula, error);
-      return 0;
-    }
   }
 
   /**

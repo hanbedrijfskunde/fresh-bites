@@ -6,7 +6,9 @@ export type { VatBasis, VatBreakdown, VatRate };
 // STATIC CONFIGURATION (Content)
 // ============================================================================
 
-export type AccountType = 'activa' | 'passiva' | 'kosten' | 'opbrengsten';
+// 'eigen_vermogen' is new. getAccountsByType() only returns the four existing groups,
+// so the werkdag dropdown leaves Eigen vermogen out without a separate flag.
+export type AccountType = 'activa' | 'passiva' | 'eigen_vermogen' | 'kosten' | 'opbrengsten';
 export type AccountCategory = 'debit' | 'credit';
 export type CommunicationStyle = 'informal' | 'formal' | 'neutral';
 export type AttachmentType = 'html' | 'image';
@@ -273,7 +275,12 @@ export interface ValidationResult {
 // UI STATE
 // ============================================================================
 
-export type ScreenType = 'welcome' | 'simulation' | 'end' | 'review';
+export type ScreenType =
+  | 'welcome'
+  | 'practice_intro' | 'practice' | 'practice_done'
+  | 'simulation'
+  | 'closing'
+  | 'end' | 'review';
 export type ModalType = 'none' | 'feedback' | 'attachment' | 'hint';
 
 export interface JournalRowState {
@@ -391,4 +398,101 @@ export interface SimulationStore {
   // Persistence
   saveProgress: () => void;
   resetSimulation: () => void;
+}
+
+// ============================================================================
+// BALANCE SHEET & PRACTICE MODELS
+// ============================================================================
+
+export type BalanceSide = 'activa' | 'passiva';
+
+export type BalancePostId =
+  | 'inventaris' | 'voorraad' | 'debiteuren' | 'bank' | 'kas'
+  | 'eigen_vermogen' | 'resultaat' | 'crediteuren' | 'te_verrekenen_btw';
+
+export interface BalancePost {
+  id: BalancePostId;
+  name: string;        // e.g. 'Resultaat vandaag'
+  side: BalanceSide;
+  order: number;       // display order within its side
+}
+
+/** A post the student pointed at. A post that is absent from BalanceMarks stands on "niks". */
+export type Mark = 'debet' | 'credit';
+export type BalanceMarks = Partial<Record<BalancePostId, Mark>>;
+
+/** Saldi in whole cents, each on its post's own side (activa: debit saldo, passiva: credit saldo). */
+export type BalanceSaldi = Record<BalancePostId, number>;
+
+export interface IncomeStatementLine {
+  accountId: string;
+  name: string;
+  kind: 'opbrengst' | 'kosten';
+  amountCents: number;  // positive; `kind` gives the sign
+}
+
+export interface IncomeStatement {
+  lines: IncomeStatementLine[];  // revenue first, then costs, in ACCOUNTS order; zero lines dropped
+  resultCents: number;           // Σ revenue − Σ costs; negative = verlies
+}
+
+export interface LedgerCardLine {
+  label: string;        // '10:45 · Vaste lasten'; on 'resultaat' the account: '10:45 · Huurkosten'; practice: 'O3 · Huur standplaats'
+  side: Mark;
+  amountCents: number;
+}
+
+export interface LedgerCard {
+  postId: BalancePostId;
+  openingCents: number;
+  lines: LedgerCardLine[];
+  closingCents: number;
+}
+
+export type MutationType =
+  | 'activaruil' | 'balansverlenging' | 'balansverkorting' | 'via_resultaat' | 'eigen_vermogen';
+
+export type PracticeDocument = 'supplierInvoice' | 'cashSaleReceipt' | 'cateringInvoice';
+
+/** Authoring shape in src/data/practice-set.ts. Fixed amounts: no ranges, no amount mismatch. */
+export interface PracticeItemTemplate {
+  id: string;                     // 'o3_huur'
+  label: string;                  // 'Huur standplaats' (summary, ledger card)
+  sender: Character;
+  message: string;                // final text; every € amount in it appears on the attachment
+  amount: number;
+  vat?: { rate: VatRate; basis: VatBasis };
+  attachment?: { document: PracticeDocument; filename: string };
+  correctAnswerTemplate: JournalEntryTemplate[];  // same formula language as the werkdag
+  mutationType: MutationType;     // shown to students or not: PRD open question 11
+  keyPoint: string;               // "Kern": the one insight of this item, shown in the feedback (PRD §6.3)
+  hints: [string, string];        // levels 1 and 2; level 3 is the solution
+}
+
+/** Resolved at runtime by resolvePracticeItem(). Never persisted. */
+export interface PracticeItem extends PracticeItemTemplate {
+  vatBreakdown?: VatBreakdown;
+  journal: JournalEntry[];
+  expectedMarks: BalanceMarks;
+  attachmentHtml?: string;
+}
+
+export interface PracticeItemProgress {
+  attempts: number;
+  hintsShown: 0 | 1 | 2;
+  status: 'open' | 'solved' | 'solution_shown';
+}
+
+export interface PracticeProgress {
+  introSeen: boolean;
+  currentIndex: number;           // 0 … PRACTICE_ITEMS.length; equal to length = done
+  items: Record<string, PracticeItemProgress>;
+  completedAt?: string;           // ISO timestamp
+}
+
+export interface DayClosing {
+  opening: BalanceSaldi;
+  closing: BalanceSaldi;
+  mutatedPosts: BalancePostId[];  // touched today, even if the net change is zero
+  incomeStatement: IncomeStatement;
 }

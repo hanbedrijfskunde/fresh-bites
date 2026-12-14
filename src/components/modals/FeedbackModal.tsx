@@ -10,14 +10,14 @@ interface FeedbackModalProps {
 }
 
 export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, data }) => {
-  const { closeModal, userProgress, goToScreen } = useSimulationStore();
+  const { closeModal, userProgress, finishWorkday } = useSimulationStore();
 
   const handleNext = () => {
     closeModal();
 
     // Check if simulation is complete
     if (userProgress?.status === 'completed') {
-      goToScreen('end');
+      finishWorkday();
     }
   };
 

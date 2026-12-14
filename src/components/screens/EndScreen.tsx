@@ -145,6 +145,12 @@ export const EndScreen: React.FC = () => {
           >
             Bekijk journaalposten
           </button>
+          <button
+            onClick={() => goToScreen('closing')}
+            className="btn btn-secondary min-h-11 flex-1 py-3"
+          >
+            Bekijk je dagafsluiting
+          </button>
         </div>
 
         {/* Footer */}

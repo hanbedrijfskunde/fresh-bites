@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { WelcomeScreen } from './components/screens/WelcomeScreen';
 import { SimulationScreen } from './components/screens/SimulationScreen';
+import { DayClosingScreen } from './components/screens/DayClosingScreen';
 import { EndScreen } from './components/screens/EndScreen';
 import { ReviewModeScreen } from './components/screens/ReviewModeScreen';
 import { useSimulationStore } from './store/useSimulationStore';
@@ -18,6 +19,7 @@ function App() {
     <>
       {currentScreen === 'welcome' && <WelcomeScreen />}
       {currentScreen === 'simulation' && <SimulationScreen />}
+      {currentScreen === 'closing' && <DayClosingScreen />}
       {currentScreen === 'end' && <EndScreen />}
       {currentScreen === 'review' && <ReviewModeScreen />}
     </>
