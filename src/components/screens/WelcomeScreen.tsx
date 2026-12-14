@@ -18,7 +18,7 @@ const FACTS = [
   { icon: '💡', text: 'Gebruik hints als je vastzit (kost wel sterren!)' },
 ];
 
-export const WelcomeScreen: React.FC = () => {
+export const WelcomeScreen: React.FC<{ focusName?: boolean }> = ({ focusName = false }) => {
   const [userId, setUserId] = useState('');
   const [showError, setShowError] = useState(false);
   const { initializeSimulation, goToScreen, startPractice } = useSimulationStore();
@@ -47,12 +47,15 @@ export const WelcomeScreen: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Focus the name field only where it is already in view (board over the photo).
-  // On smaller screens autofocus would scroll the photo away.
+  // On smaller screens autofocus would scroll the photo away. A start link for the werkdag
+  // (focusName) focuses at every width and lets the browser scroll the field into view.
   useEffect(() => {
-    if (window.matchMedia('(min-width: 1280px)').matches) {
+    if (focusName) {
+      inputRef.current?.focus();
+    } else if (window.matchMedia('(min-width: 1280px)').matches) {
       inputRef.current?.focus({ preventScroll: true });
     }
-  }, []);
+  }, [focusName]);
 
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();

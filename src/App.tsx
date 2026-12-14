@@ -1,5 +1,5 @@
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WelcomeScreen } from './components/screens/WelcomeScreen';
 import { SimulationScreen } from './components/screens/SimulationScreen';
 import { PracticeIntroScreen } from './components/screens/PracticeIntroScreen';
@@ -11,7 +11,18 @@ import { ReviewModeScreen } from './components/screens/ReviewModeScreen';
 import { useSimulationStore } from './store/useSimulationStore';
 
 function App() {
-  const { currentScreen } = useSimulationStore();
+  const { currentScreen, startPractice } = useSimulationStore();
+  // Read before any effect runs: a start link from the lecture QR code (?start=oefenen | werkdag).
+  const [startTarget] = useState(() => new URLSearchParams(window.location.search).get('start'));
+  const startHandled = useRef(false);
+
+  useEffect(() => {
+    if (startHandled.current) return; // StrictMode runs effects twice in development
+    startHandled.current = true;
+    if (startTarget === null) return;
+    if (startTarget === 'oefenen') startPractice();
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+  }, [startTarget, startPractice]);
 
   // Every screen starts at the top, not at the scroll position of the previous one.
   useEffect(() => {
@@ -20,7 +31,7 @@ function App() {
 
   return (
     <>
-      {currentScreen === 'welcome' && <WelcomeScreen />}
+      {currentScreen === 'welcome' && <WelcomeScreen focusName={startTarget === 'werkdag'} />}
       {currentScreen === 'practice_intro' && <PracticeIntroScreen />}
       {currentScreen === 'practice' && <PracticeScreen />}
       {currentScreen === 'practice_done' && <PracticeDoneScreen />}
