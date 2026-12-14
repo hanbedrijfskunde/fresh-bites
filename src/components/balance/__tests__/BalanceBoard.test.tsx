@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { vi } from 'vitest';
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -176,5 +177,16 @@ describe('BalanceBoard', () => {
       const header = within(screen.getByRole('row', { name: /Bank/ })).getByRole('rowheader');
       expect(header.textContent?.replace(/\s+/g, ' ').trim()).toBe('Bank DEBET');
     });
+  });
+});
+
+describe('BalanceBoard onOpenPost', () => {
+  it('opens a card from a changed post', async () => {
+    const onOpenPost = vi.fn();
+    const day = dayClosing(OPENING_BALANCE, PRD_DAY);
+    render(<BalanceBoard title="t" saldi={day.closing} opening={day.opening} mutated={day.mutatedPosts} onOpenPost={onOpenPost} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bank, begin € 4.100,00, eind € 4.331,50, bekijk mutaties' }));
+    expect(onOpenPost).toHaveBeenCalledWith('bank');
+    expect(screen.queryByRole('button', { name: /^Eigen vermogen/ })).toBeNull();
   });
 });

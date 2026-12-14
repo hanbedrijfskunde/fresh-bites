@@ -10,6 +10,8 @@ import type {
   IncomeStatement,
   IncomeStatementLine,
   JournalEntry,
+  LedgerCard,
+  LedgerCardLine,
 } from '@/types';
 import { toCents } from '@/utils/vat';
 
@@ -94,4 +96,29 @@ export function dayClosing(
     mutatedPosts: BALANCE_POSTS.map((p) => p.id).filter((id) => touched.has(id)),
     incomeStatement: incomeStatement(transactions.map((t) => t.correctAnswer)),
   };
+}
+
+/** One line per journal line on postId: `${prefix} · ${label}`, or `${prefix} · ${account.name}` on 'resultaat'. */
+export function ledgerCard(
+  postId: BalancePostId,
+  opening: BalanceSaldi,
+  transactions: { prefix: string; label: string; entries: JournalEntry[] }[]
+): LedgerCard {
+  const lines: LedgerCardLine[] = [];
+  let closing = opening;
+  for (const t of transactions) {
+    for (const e of t.entries) {
+      if (postForAccount(e.account) !== postId) continue;
+      const debitCents = toCents(e.debit ?? 0);
+      const creditCents = toCents(e.credit ?? 0);
+      if (debitCents === 0 && creditCents === 0) continue;
+      lines.push({
+        label: `${t.prefix} · ${postId === 'resultaat' ? e.account.name : t.label}`,
+        side: debitCents > 0 ? 'debet' : 'credit',
+        amountCents: debitCents > 0 ? debitCents : creditCents,
+      });
+    }
+    closing = applyEntries(closing, t.entries);
+  }
+  return { postId, openingCents: opening[postId], lines, closingCents: closing[postId] };
 }

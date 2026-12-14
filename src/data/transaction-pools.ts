@@ -514,6 +514,11 @@ export function getPoolById(id: string): TransactionPool | undefined {
   return TRANSACTION_POOLS.find((pool) => pool.id === id);
 }
 
+/** The pool a template belongs to. */
+export function getPoolByTemplateId(templateId: string): TransactionPool | undefined {
+  return TRANSACTION_POOLS.find((pool) => pool.templates.some((t) => t.id === templateId));
+}
+
 /**
  * Get template by ID
  */

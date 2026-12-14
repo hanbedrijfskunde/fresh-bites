@@ -75,4 +75,24 @@ describe('DayClosingScreen', () => {
     store().finishWorkday();
     expect(store().currentScreen).toBe('simulation');
   });
+
+  it('opens the ledger card of a changed post and returns focus on close', async () => {
+    render(<DayClosingScreen />);
+    const button = screen.getByRole('button', { name: /^Bank, begin .*bekijk mutaties$/ });
+    await userEvent.click(button);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Bank: mutaties vandaag' })).toHaveFocus();
+    expect(within(dialog).getByText('Beginsaldo')).toBeInTheDocument();
+    expect(within(dialog).getByText('Eindsaldo')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sluiten' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it('closes the ledger card with Escape', async () => {
+    render(<DayClosingScreen />);
+    await userEvent.click(screen.getByRole('button', { name: /^Bank, begin .*bekijk mutaties$/ }));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

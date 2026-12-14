@@ -20,6 +20,8 @@ export interface BalanceBoardProps {
   wrong?: BalancePostId[];
   /** Balance before this item: changed posts show "oud → nieuw" and the difference. */
   previous?: BalanceSaldi;
+  /** Table mode: changed posts become buttons that open their ledger card. */
+  onOpenPost?: (id: BalancePostId) => void;
 }
 
 const SIDES: { side: BalanceSide; caption: string }[] = [
@@ -43,6 +45,7 @@ export function BalanceBoard({
   onToggle,
   wrong = [],
   previous,
+  onOpenPost,
 }: BalanceBoardProps) {
   const [lastToggled, setLastToggled] = useState<BalancePostId>();
   const end = totals(saldi);
@@ -119,6 +122,7 @@ export function BalanceBoard({
                     mutated={mutated.includes(p.id)}
                     mark={marks[p.id]}
                     previousCents={previous?.[p.id]}
+                    onOpen={onOpenPost && (() => onOpenPost(p.id))}
                   />
                 ))}
               </tbody>

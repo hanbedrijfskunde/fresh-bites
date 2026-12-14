@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getAccountById } from '@/data/accounts';
 import { OPENING_BALANCE } from '@/data/balance-sheet';
 import { TRANSACTION_POOLS } from '@/data/transaction-pools';
-import { applyEntries, dayClosing, expectedMarks, postMutations, totals } from '@/engine/LedgerEngine';
+import { applyEntries, dayClosing, expectedMarks, ledgerCard, postMutations, totals } from '@/engine/LedgerEngine';
 import { journalFor, PRD_DAY } from '@/test/journals';
 import { calculateVat } from '@/utils/vat';
 
@@ -70,5 +70,27 @@ describe('LedgerEngine', () => {
 
   it('applyEntries does not throw on a negative saldo', () => {
     expect(applyEntries({ ...OPENING_BALANCE, kas: 0 }, [E('bank', 10, null), E('kas', null, 10)]).kas).toBe(-1000);
+  });
+});
+
+describe('ledgerCard', () => {
+  const LABELS = [['08:30', 'Ochtend inkoop'], ['09:15', 'Verkoop'], ['10:45', 'Vaste lasten'], ['12:30', 'Inventaris aankoop'], ['14:00', 'Betalingsverkeer']];
+  const TXS = PRD_DAY.map((t, i) => ({ prefix: LABELS[i][0], label: LABELS[i][1], entries: t.correctAnswer }));
+
+  it('lists the mutations of a post with time and pool label', () => {
+    expect(ledgerCard('bank', OPENING_BALANCE, TXS)).toEqual({ postId: 'bank', openingCents: 410_000, closingCents: 433_150, lines: [
+      { label: '10:45 · Vaste lasten', side: 'credit', amountCents: 15_000 },
+      { label: '14:00 · Betalingsverkeer', side: 'debet', amountCents: 38_150 } ] });
+  });
+
+  it('names the account on Resultaat vandaag', () => {
+    expect(ledgerCard('resultaat', OPENING_BALANCE, TXS).lines.map((l) => l.label)).toEqual(['09:15 · Omzet', '10:45 · Huurkosten']);
+  });
+
+  it('ends on the closing saldo of dayClosing for every post', () => {
+    const day = dayClosing(OPENING_BALANCE, PRD_DAY);
+    for (const id of Object.keys(day.closing) as (keyof typeof day.closing)[]) {
+      expect(ledgerCard(id, OPENING_BALANCE, TXS).closingCents, id).toBe(day.closing[id]);
+    }
   });
 });

@@ -1,6 +1,14 @@
 import { BalanceBoard } from '@/components/balance/BalanceBoard';
-import type { DayClosing } from '@/types';
+import type { BalancePostId, DayClosing } from '@/types';
 
-export function EndBalanceBlock({ day }: { day: DayClosing }) {
-  return <BalanceBoard title="Balans einde dag" saldi={day.closing} opening={day.opening} mutated={day.mutatedPosts} />;
+export function EndBalanceBlock({ day, onOpenPost }: { day: DayClosing; onOpenPost?: (id: BalancePostId) => void }) {
+  return (
+    <BalanceBoard
+      title="Balans einde dag"
+      saldi={day.closing}
+      opening={day.opening}
+      mutated={day.mutatedPosts}
+      onOpenPost={onOpenPost}
+    />
+  );
 }
