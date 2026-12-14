@@ -1,5 +1,18 @@
 import { BALANCE_POSTS } from '@/data/balance-sheet';
-import type { BalanceMarks, BalancePostId, Mark } from '@/types';
+import { OPENING_BALANCE } from '@/data/balance-sheet';
+import { applyEntries, expectedMarks } from '@/engine/LedgerEngine';
+import { buildFormulaValues, resolveJournal } from '@/engine/journalFormulas';
+import { documentSerial, renderDocument } from '@/utils/attachments';
+import { calculateVat } from '@/utils/vat';
+import type {
+  BalanceMarks,
+  BalancePostId,
+  BalanceSaldi,
+  Mark,
+  PracticeItem,
+  PracticeItemTemplate,
+  PracticeProgress,
+} from '@/types';
 
 /** niks → debet → credit → niks */
 export function nextMark(current: Mark | undefined): Mark | undefined {
@@ -74,4 +87,40 @@ export function feedbackStage(check: MarkCheck, attempt: number): PracticeFeedba
   if (attempt <= 1) return 'hint1';
   if (attempt === 2) return 'per_post';
   return 'solution';
+}
+
+/** VAT via calculateVat, journal via resolveJournal, marks via expectedMarks, HTML via attachments.ts. */
+export function resolvePracticeItem(template: PracticeItemTemplate, date: Date): PracticeItem {
+  const { vat, attachment } = template;
+  const vatBreakdown = vat ? calculateVat(template.amount, vat.rate, vat.basis) : undefined;
+  const journal = resolveJournal(
+    template.correctAnswerTemplate,
+    buildFormulaValues(template.amount, vatBreakdown)
+  );
+  const item: PracticeItem = {
+    ...template,
+    vatBreakdown,
+    journal,
+    expectedMarks: expectedMarks(journal),
+  };
+  if (attachment) {
+    if (!vatBreakdown) throw new Error(`Practice item ${template.id} has an attachment but no vat`);
+    item.attachmentHtml = renderDocument(
+      attachment.document,
+      vatBreakdown,
+      date,
+      documentSerial(template.id)
+    );
+  }
+  return item;
+}
+
+/** Opening balance plus the journal of every item that is solved or shows its solution, in set order. */
+export function practiceBalance(items: PracticeItem[], progress: PracticeProgress): BalanceSaldi {
+  return items.reduce((saldi, item) => {
+    const status = progress.items[item.id]?.status;
+    return status === 'solved' || status === 'solution_shown'
+      ? applyEntries(saldi, item.journal)
+      : saldi;
+  }, OPENING_BALANCE);
 }
