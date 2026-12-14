@@ -7,6 +7,10 @@ import type {
   GeneratedTransaction,
 } from '@/types';
 import { formatCurrency } from '@/utils/formatters';
+import { calculateVat } from '@/utils/vat';
+
+const rowAmount = (entry: JournalEntry): number => (entry.debit || 0) + (entry.credit || 0);
+const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
 
 export class ValidationEngine {
   /**
@@ -76,13 +80,7 @@ export class ValidationEngine {
 
     // Step 4: Check for amount mismatch (if user used chat amount instead of receipt amount)
     if (transaction?.hasAmountMismatch && errors.length > 0) {
-      const usedDisplayAmount = this.checkIfUsedDisplayAmount(
-        userEntry,
-        transaction.displayAmount!,
-        transaction.actualAmount
-      );
-
-      if (usedDisplayAmount) {
+      if (this.usedChatAmount(userEntry, correctAnswer, transaction)) {
         // Add mismatch error at the beginning (highest priority)
         errors.unshift({
           type: 'AMOUNT_MISMATCH',
@@ -221,26 +219,40 @@ export class ValidationEngine {
   }
 
   /**
-   * Check if user used the display amount (from chat) instead of actual amount (from receipt)
+   * Heeft de student een bedrag uit de chat gebruikt in plaats van de bijlage?
+   * Een bedrag dat ook in de juiste uitwerking staat, telt niet mee: wie alleen
+   * bijlagebedragen gebruikt, krijgt nooit de chatmelding.
    */
-  private checkIfUsedDisplayAmount(
+  private usedChatAmount(
     userEntry: JournalEntry[],
-    displayAmount: number,
-    actualAmount: number
+    correctAnswer: JournalEntry[],
+    transaction: GeneratedTransaction
   ): boolean {
-    // Check if any of the user's amounts match the display amount but not the actual amount
-    for (const entry of userEntry) {
-      const userAmount = (entry.debit || 0) + (entry.credit || 0);
+    const chatAmounts = this.chatAmounts(transaction);
+    const correctAmounts = correctAnswer.map(rowAmount);
 
-      // Tolerance for floating point comparison
-      const matchesDisplay = Math.abs(userAmount - displayAmount) < 0.01;
-      const matchesActual = Math.abs(userAmount - actualAmount) < 0.01;
+    return userEntry.some((entry) => {
+      const amount = rowAmount(entry);
+      return (
+        chatAmounts.some((c) => sameAmount(amount, c)) &&
+        !correctAmounts.some((c) => sameAmount(amount, c))
+      );
+    });
+  }
 
-      if (matchesDisplay && !matchesActual) {
-        return true;
-      }
-    }
+  /**
+   * Alle bedragen die je uit het chatbedrag kunt afleiden. Bij een gesplitste
+   * aankoop (d1, d2) staat het chatbedrag zelf in geen enkele regel, maar de
+   * excl., de BTW en de rest na de contante betaling wel.
+   */
+  private chatAmounts(transaction: GeneratedTransaction): number[] {
+    const display = transaction.displayAmount!;
+    if (!transaction.vat) return [display];
 
-    return false;
+    const vat = calculateVat(display, transaction.vat.rate, transaction.vat.basis);
+    const amounts = [display, vat.excl, vat.btw, vat.incl];
+    const partial = transaction.generatedAmounts?.partial;
+    if (partial !== undefined) amounts.push(vat.incl - partial);
+    return amounts;
   }
 }

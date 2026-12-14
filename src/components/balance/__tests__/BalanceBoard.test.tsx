@@ -137,6 +137,23 @@ describe('BalanceBoard', () => {
       expect(screen.getAllByRole('status')).toHaveLength(1);
     });
 
+    it('explains above the posts: mark only the changing posts, no amount, 1× debet, 2× credit', () => {
+      render(<Toggling />);
+      const instruction = screen.getByRole('note');
+      expect(instruction).toHaveTextContent(/alleen de posten .*veranderen/);
+      expect(instruction).toHaveTextContent(/geen bedrag/);
+      expect(instruction).toHaveTextContent(/1×.*debet/i);
+      expect(instruction).toHaveTextContent(/2×.*credit/i);
+      expect(instruction).toHaveTextContent(/3×.*leeg/);
+      const firstPost = screen.getByRole('button', { name: /^Inventaris,/ });
+      expect(instruction.compareDocumentPosition(firstPost)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('has no click instruction when the posts cannot be clicked', () => {
+      render(<BalanceBoard title="t" saldi={OPENING_BALANCE} marks={{ bank: 'debet' }} />);
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
+
     it('adds "klopt niet" to posts marked wrong', () => {
       render(
         <BalanceBoard

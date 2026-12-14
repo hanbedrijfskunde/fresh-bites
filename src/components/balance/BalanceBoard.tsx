@@ -55,6 +55,21 @@ export function BalanceBoard({
     <section className="bamboo-frame-thin bg-paper p-2 sm:p-4">
       <h2 className="mb-2 text-lg font-medium text-secondary-deep">{title}</h2>
       {onToggle && (
+        <div
+          role="note"
+          className="mb-3 space-y-1 rounded-lg border-l-4 border-secondary bg-lagoon-wash px-3 py-2 text-sm text-ink sm:text-base"
+        >
+          <p className="font-semibold">
+            Wijs alleen de posten aan die door deze transactie veranderen. Je vult geen bedrag in.
+          </p>
+          <p>
+            Klik 1× voor <span className="font-semibold text-secondary-deep">DEBET</span>, 2× voor{' '}
+            <span className="font-semibold text-primary">CREDIT</span>, 3× om de post weer leeg te
+            maken.
+          </p>
+        </div>
+      )}
+      {onToggle && (
         <p role="status" aria-live="polite" className="sr-only">
           {lastToggled &&
             `${BALANCE_POSTS.find((p) => p.id === lastToggled)?.name}: ${marks[lastToggled] ?? 'niks'}`}
