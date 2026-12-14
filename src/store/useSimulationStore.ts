@@ -8,14 +8,33 @@ import type {
   JournalEntry,
   ValidationResult,
   SimulationConfig,
-  
   HintLevel,
+  BalanceMarks,
+  BalancePostId,
+  PracticeProgress,
+  PracticeItemProgress,
 } from '@/types';
+import {
+  canCheck,
+  checkMarks,
+  feedbackStage,
+  toggleMark,
+  type MarkCheck,
+  type PracticeFeedbackStage,
+} from '@/engine/PracticeEngine';
+import { getPracticeItems } from '@/store/practiceItems';
 import { SimulationGenerator } from '@/engine/SimulationGenerator';
 import { ValidationEngine } from '@/engine/ValidationEngine';
 import { ScoringEngine } from '@/engine/ScoringEngine';
 import { TRANSACTION_POOLS } from '@/data/transaction-pools';
 import { DEFAULT_CONFIG, MAX_ATTEMPTS } from '@/utils/constants';
+
+export interface PracticeFeedback {
+  stage: PracticeFeedbackStage;
+  check: MarkCheck;
+}
+
+const NEW_ITEM_PROGRESS: PracticeItemProgress = { attempts: 0, hintsShown: 0, status: 'open' };
 
 interface SimulationStore {
   // Current simulation
@@ -25,6 +44,11 @@ interface SimulationStore {
   // UI state
   currentScreen: ScreenType;
   activeModal: ModalData;
+
+  // Practice phase
+  practiceProgress: PracticeProgress | null;
+  practiceMarks: BalanceMarks; // ephemeral: marks on the current item
+  practiceFeedback: PracticeFeedback | null; // ephemeral
 
   // Actions
   initializeSimulation: (
@@ -50,6 +74,15 @@ interface SimulationStore {
   showModal: (modal: ModalData) => void;
   closeModal: () => void;
 
+  // Practice actions
+  startPractice: () => void;
+  skipPracticeIntro: () => void;
+  togglePracticeMark: (id: BalancePostId) => void;
+  checkPracticeItem: () => void;
+  showPracticeHint: () => void;
+  nextPracticeItem: () => void;
+  resetPractice: () => void;
+
   // Persistence
   saveProgress: () => void;
   resetSimulation: () => void;
@@ -62,6 +95,9 @@ const EMPTY_RESULT: ValidationResult = {
   entryMatches: [],
 };
 
+const isFinal = (feedback: PracticeFeedback | null) =>
+  feedback?.stage === 'correct' || feedback?.stage === 'solution';
+
 export const useSimulationStore = create<SimulationStore>()(
   persist(
     (set, get) => ({
@@ -69,6 +105,9 @@ export const useSimulationStore = create<SimulationStore>()(
       userProgress: null,
       currentScreen: 'welcome',
       activeModal: { type: 'none', content: null },
+      practiceProgress: null,
+      practiceMarks: {},
+      practiceFeedback: null,
 
       initializeSimulation: (userId, seed, configOverrides) => {
         const finalSeed = seed || `${userId}-${Date.now()}`;
@@ -353,6 +392,107 @@ export const useSimulationStore = create<SimulationStore>()(
         set({ currentScreen: 'closing' });
       },
 
+      startPractice: () => {
+        const existing = get().practiceProgress;
+        if (existing?.completedAt) {
+          get().resetPractice();
+          return;
+        }
+        const practiceProgress = existing ?? { introSeen: false, currentIndex: 0, items: {} };
+        set({
+          practiceProgress,
+          practiceMarks: {},
+          practiceFeedback: null,
+          currentScreen: practiceProgress.introSeen ? 'practice' : 'practice_intro',
+        });
+      },
+
+      skipPracticeIntro: () => {
+        const { practiceProgress } = get();
+        if (!practiceProgress) return;
+        set({ practiceProgress: { ...practiceProgress, introSeen: true }, currentScreen: 'practice' });
+      },
+
+      togglePracticeMark: (id) => {
+        const { practiceProgress, practiceMarks, practiceFeedback } = get();
+        if (!practiceProgress || !getPracticeItems()[practiceProgress.currentIndex]) return;
+        if (isFinal(practiceFeedback)) return;
+        set({ practiceMarks: toggleMark(practiceMarks, id), practiceFeedback: null });
+      },
+
+      checkPracticeItem: () => {
+        const { practiceProgress, practiceMarks, practiceFeedback } = get();
+        const current = practiceProgress && getPracticeItems()[practiceProgress.currentIndex];
+        if (!practiceProgress || !current) return;
+        if (!canCheck(practiceMarks) || isFinal(practiceFeedback)) return;
+
+        const progress = practiceProgress.items[current.id] ?? NEW_ITEM_PROGRESS;
+        const attempts = progress.attempts + 1;
+        const check = checkMarks(practiceMarks, current.expectedMarks);
+        const stage = feedbackStage(check, attempts);
+
+        const minHints = stage === 'hint1' ? 1 : stage === 'per_post' ? 2 : 0;
+        const hintsShown = Math.max(progress.hintsShown, minHints) as 0 | 1 | 2;
+        const status =
+          stage === 'correct' ? 'solved' : stage === 'solution' ? 'solution_shown' : 'open';
+
+        set({
+          practiceProgress: {
+            ...practiceProgress,
+            items: {
+              ...practiceProgress.items,
+              [current.id]: { ...progress, attempts, hintsShown, status },
+            },
+          },
+          practiceMarks: stage === 'solution' ? { ...current.expectedMarks } : practiceMarks,
+          practiceFeedback: { stage, check },
+        });
+      },
+
+      showPracticeHint: () => {
+        const { practiceProgress, practiceFeedback } = get();
+        const current = practiceProgress && getPracticeItems()[practiceProgress.currentIndex];
+        if (!practiceProgress || !current || isFinal(practiceFeedback)) return;
+
+        const progress = practiceProgress.items[current.id] ?? NEW_ITEM_PROGRESS;
+        const hintsShown = Math.min(2, progress.hintsShown + 1) as 1 | 2;
+        set({
+          practiceProgress: {
+            ...practiceProgress,
+            items: { ...practiceProgress.items, [current.id]: { ...progress, hintsShown } },
+          },
+        });
+      },
+
+      nextPracticeItem: () => {
+        const { practiceProgress, practiceFeedback } = get();
+        if (!practiceProgress || !isFinal(practiceFeedback)) return;
+        if (!getPracticeItems()[practiceProgress.currentIndex]) return;
+
+        const currentIndex = practiceProgress.currentIndex + 1;
+        const done = currentIndex >= getPracticeItems().length;
+        set({
+          practiceProgress: {
+            ...practiceProgress,
+            currentIndex,
+            ...(done && { completedAt: new Date().toISOString() }),
+          },
+          practiceMarks: {},
+          practiceFeedback: null,
+          ...(done && { currentScreen: 'practice_done' as const }),
+        });
+      },
+
+      resetPractice: () => {
+        const introSeen = get().practiceProgress?.introSeen ?? false;
+        set({
+          practiceProgress: { introSeen, currentIndex: 0, items: {} },
+          practiceMarks: {},
+          practiceFeedback: null,
+          currentScreen: introSeen ? 'practice' : 'practice_intro',
+        });
+      },
+
       showModal: (modal) => {
         set({ activeModal: modal });
       },
@@ -380,9 +520,13 @@ export const useSimulationStore = create<SimulationStore>()(
     }),
     {
       name: 'freshbites-simulation',
+      version: 1,
+      migrate: (state, version) =>
+        version === 0 ? { ...(state as object), practiceProgress: null } : state,
       partialize: (state) => ({
         simulation: state.simulation,
         userProgress: state.userProgress,
+        practiceProgress: state.practiceProgress,
       }),
     }
   )

@@ -12,5 +12,6 @@ export const progressOf = (i: number) => store().userProgress!.transactionProgre
 export function resetStore(): void {
   localStorage.clear();
   store().resetSimulation();
+  useSimulationStore.setState({ practiceProgress: null, practiceMarks: {}, practiceFeedback: null });
   store().initializeSimulation('test', 'seed-1');
 }
