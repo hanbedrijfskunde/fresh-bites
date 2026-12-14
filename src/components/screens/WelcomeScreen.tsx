@@ -24,13 +24,22 @@ export const WelcomeScreen: React.FC = () => {
   const { initializeSimulation, goToScreen, startPractice } = useSimulationStore();
   const practiceProgress = useSimulationStore((s) => s.practiceProgress);
   const practiceDone = Boolean(practiceProgress?.completedAt);
+  const userProgress = useSimulationStore((s) => s.userProgress);
+  // A saved werkdag is offered first; it is the one primary action while it is shown.
+  const savedStatus = userProgress?.status;
+  const resumeTarget =
+    savedStatus === 'in_progress'
+      ? { label: 'Verder met je werkdag', screen: 'simulation' as const }
+      : savedStatus === 'completed'
+        ? { label: 'Bekijk je dagafsluiting', screen: 'closing' as const }
+        : null;
   const practiceLabel = `Verder met oefenen · opgave ${(practiceProgress?.currentIndex ?? 0) + 1} van ${PRACTICE_ITEM_COUNT}`;
   // A returning student who finished the practice starts the werkdag; everyone else practises first.
   const practiceButton = (primary: boolean) => (
     <button
       type="button"
       onClick={startPractice}
-      className={`btn ${primary ? 'btn-primary' : 'btn-secondary'} min-h-11 w-full py-3.5 text-lg`}
+      className={`btn ${primary && !resumeTarget ? 'btn-primary' : 'btn-secondary'} min-h-11 w-full py-3.5 text-lg`}
     >
       {practiceProgress && !practiceDone ? practiceLabel : 'Oefenen'}
     </button>
@@ -99,6 +108,18 @@ export const WelcomeScreen: React.FC = () => {
             ))}
           </ul>
 
+          {resumeTarget && (
+            <div className="mt-7 xl:mt-5">
+              <button
+                type="button"
+                onClick={() => goToScreen(resumeTarget.screen)}
+                className="btn btn-primary min-h-11 w-full py-3.5 text-lg"
+              >
+                {resumeTarget.label}
+              </button>
+            </div>
+          )}
+
           {!practiceDone && (
             <div className="mt-7 xl:mt-5">
               <p className="mb-2 text-sm font-semibold text-gray-700">Nieuw hier? Begin met oefenen.</p>
@@ -133,7 +154,7 @@ export const WelcomeScreen: React.FC = () => {
 
             <button
               type="submit"
-              className={`btn ${practiceDone ? 'btn-primary' : 'btn-secondary'} mt-5 min-h-11 w-full py-3.5 text-lg`}
+              className={`btn ${practiceDone && !resumeTarget ? 'btn-primary' : 'btn-secondary'} mt-5 min-h-11 w-full py-3.5 text-lg`}
             >
               Start werkdag
             </button>
