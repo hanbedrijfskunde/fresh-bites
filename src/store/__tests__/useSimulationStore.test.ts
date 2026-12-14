@@ -131,6 +131,51 @@ describe('practice phase', () => {
     expect(store().practiceProgress).toEqual({ introSeen: true, currentIndex: 0, items: {} });
   });
 
+  it('restores a solved item after a reload and keeps it final', () => {
+    store().startPractice();
+    tap(O1_RIGHT);
+    store().checkPracticeItem();
+    useSimulationStore.setState({ practiceMarks: {}, practiceFeedback: null });
+    store().startPractice();
+    expect(store().practiceFeedback).toMatchObject({ stage: 'correct' });
+    expect(store().practiceMarks).toEqual({ bank: 'debet', kas: 'credit' });
+    store().checkPracticeItem();
+    expect(item().attempts).toBe(1);
+    store().nextPracticeItem();
+    expect(store().practiceProgress!.currentIndex).toBe(1);
+  });
+
+  it('restores the solution after a reload and ignores taps, checks and hints', () => {
+    store().startPractice();
+    tap(O1_WRONG);
+    for (let n = 0; n < 3; n++) store().checkPracticeItem();
+    useSimulationStore.setState({ practiceMarks: {}, practiceFeedback: null });
+    store().startPractice();
+    expect(store().practiceFeedback!.stage).toBe('solution');
+    expect(store().practiceMarks).toEqual({ bank: 'debet', kas: 'credit' });
+    store().togglePracticeMark('voorraad');
+    store().checkPracticeItem();
+    store().showPracticeHint();
+    expect(item()).toEqual({ attempts: 3, hintsShown: 2, status: 'solution_shown' });
+    expect(store().practiceMarks).toEqual({ bank: 'debet', kas: 'credit' });
+  });
+
+  it('keeps the werkdag and starts without practice when rehydrating version 0 state', async () => {
+    const { simulation, userProgress } = JSON.parse(
+      JSON.stringify({ simulation: store().simulation, userProgress: store().userProgress })
+    );
+    useSimulationStore.setState({ simulation: null, userProgress: null, practiceProgress: null });
+    localStorage.setItem('freshbites-simulation', JSON.stringify({ state: { simulation, userProgress }, version: 0 }));
+    try {
+      await useSimulationStore.persist.rehydrate();
+      expect(store().simulation).toEqual(simulation);
+      expect(store().userProgress).toEqual(userProgress);
+      expect(store().practiceProgress).toBeNull();
+    } finally {
+      localStorage.clear();
+    }
+  });
+
   it('migrates a saved werkdag from version 0', () => {
     const old = { simulation: { id: 's' }, userProgress: { status: 'in_progress' } };
     expect(useSimulationStore.persist.getOptions().migrate!(old, 0)).toEqual({ ...old, practiceProgress: null });

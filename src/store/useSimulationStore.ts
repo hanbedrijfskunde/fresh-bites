@@ -98,6 +98,12 @@ const EMPTY_RESULT: ValidationResult = {
 const isFinal = (feedback: PracticeFeedback | null) =>
   feedback?.stage === 'correct' || feedback?.stage === 'solution';
 
+/** True while the current practice item has no final verdict yet (also after a reload). */
+const isOpen = (progress: PracticeProgress): boolean => {
+  const current = getPracticeItems()[progress.currentIndex];
+  return !current || (progress.items[current.id]?.status ?? 'open') === 'open';
+};
+
 export const useSimulationStore = create<SimulationStore>()(
   persist(
     (set, get) => ({
@@ -399,10 +405,19 @@ export const useSimulationStore = create<SimulationStore>()(
           return;
         }
         const practiceProgress = existing ?? { introSeen: false, currentIndex: 0, items: {} };
+        // After a reload an item with a final verdict is shown in that final state again.
+        const current = getPracticeItems()[practiceProgress.currentIndex];
+        const status = current && practiceProgress.items[current.id]?.status;
+        const restored = current && (status === 'solved' || status === 'solution_shown');
         set({
           practiceProgress,
-          practiceMarks: {},
-          practiceFeedback: null,
+          practiceMarks: restored ? { ...current.expectedMarks } : {},
+          practiceFeedback: restored
+            ? {
+                stage: status === 'solved' ? 'correct' : 'solution',
+                check: { isCorrect: status === 'solved', wrong: [], missingCount: 0 },
+              }
+            : null,
           currentScreen: practiceProgress.introSeen ? 'practice' : 'practice_intro',
         });
       },
@@ -416,7 +431,7 @@ export const useSimulationStore = create<SimulationStore>()(
       togglePracticeMark: (id) => {
         const { practiceProgress, practiceMarks, practiceFeedback } = get();
         if (!practiceProgress || !getPracticeItems()[practiceProgress.currentIndex]) return;
-        if (isFinal(practiceFeedback)) return;
+        if (isFinal(practiceFeedback) || !isOpen(practiceProgress)) return;
         set({ practiceMarks: toggleMark(practiceMarks, id), practiceFeedback: null });
       },
 
@@ -424,7 +439,7 @@ export const useSimulationStore = create<SimulationStore>()(
         const { practiceProgress, practiceMarks, practiceFeedback } = get();
         const current = practiceProgress && getPracticeItems()[practiceProgress.currentIndex];
         if (!practiceProgress || !current) return;
-        if (!canCheck(practiceMarks) || isFinal(practiceFeedback)) return;
+        if (!canCheck(practiceMarks) || isFinal(practiceFeedback) || !isOpen(practiceProgress)) return;
 
         const progress = practiceProgress.items[current.id] ?? NEW_ITEM_PROGRESS;
         const attempts = progress.attempts + 1;
@@ -452,7 +467,7 @@ export const useSimulationStore = create<SimulationStore>()(
       showPracticeHint: () => {
         const { practiceProgress, practiceFeedback } = get();
         const current = practiceProgress && getPracticeItems()[practiceProgress.currentIndex];
-        if (!practiceProgress || !current || isFinal(practiceFeedback)) return;
+        if (!practiceProgress || !current || isFinal(practiceFeedback) || !isOpen(practiceProgress)) return;
 
         const progress = practiceProgress.items[current.id] ?? NEW_ITEM_PROGRESS;
         const hintsShown = Math.min(2, progress.hintsShown + 1) as 1 | 2;
