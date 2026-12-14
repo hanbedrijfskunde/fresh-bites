@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const V12 = /(pogingen|dagafsluiting|oefenen|hervatten|startlink)\.spec\.ts/;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -15,18 +17,23 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /mobiel\.spec\.ts/,
+      testIgnore: [/mobiel\.spec\.ts/, V12],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'firefox',
-      testIgnore: /mobiel\.spec\.ts/,
+      testIgnore: [/mobiel\.spec\.ts/, V12],
       use: { ...devices['Desktop Firefox'] },
     },
     {
       name: 'webkit',
-      testIgnore: /mobiel\.spec\.ts/,
+      testIgnore: [/mobiel\.spec\.ts/, V12],
       use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'desktop',
+      testMatch: V12,
+      use: { ...devices['Desktop Chrome'], channel: 'chrome' },
     },
     {
       // Telefoonmaten op de geïnstalleerde Google Chrome: de Playwright-chromium

@@ -12,10 +12,16 @@ interface TransactionTimerProps {
 
 export const TransactionTimer: React.FC<TransactionTimerProps> = ({ transactionId }) => {
   const { userProgress, updateTimerTick, handleTimerExpire } = useSimulationStore();
+  const activeModal = useSimulationStore((s) => s.activeModal);
   const progress = userProgress?.transactionProgress[transactionId];
+  // Behind a final feedback dialog the store has already activated the next
+  // transaction; its clock must wait until the student has seen it.
+  const finalFeedbackOpen =
+    activeModal.type === 'feedback' &&
+    (activeModal.content.isCorrect || activeModal.content.showSolution);
 
   useEffect(() => {
-    if (!progress || progress.status !== 'active' || progress.timeExpired) {
+    if (!progress || progress.status !== 'active' || progress.timeExpired || finalFeedbackOpen) {
       return; // Don't start timer if not active or already expired
     }
 
@@ -33,7 +39,7 @@ export const TransactionTimer: React.FC<TransactionTimerProps> = ({ transactionI
     return () => {
       timerManager.stopTimer(transactionId);
     };
-  }, [transactionId, progress?.status, progress?.timeExpired]);
+  }, [transactionId, progress?.status, progress?.timeExpired, finalFeedbackOpen]);
 
   if (!progress || progress.timeLimit === 0) return null;
 
