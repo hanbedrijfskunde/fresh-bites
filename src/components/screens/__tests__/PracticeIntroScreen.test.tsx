@@ -15,7 +15,7 @@ describe('PracticeIntroScreen', () => {
     expect(screen.getByRole('heading', { name: 'Elke transactie heeft twee kanten.' })).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Volgende' }));
     expect(screen.getByRole('heading', { name: 'Debet en credit.' })).toBeInTheDocument();
-    expect(screen.getByRole('table')).toHaveTextContent(/Bezit \(activa\)\s*debet\s*credit/);
+    expect(screen.getByRole('table')).toHaveTextContent(/Debet\s*Credit\s*Bezit \(activa\)\s*\+/);
     expect(screen.getByText('Resultaat vandaag').tagName).toBe('STRONG');
     await userEvent.click(screen.getByRole('button', { name: 'Begin met oefenen' }));
     expect(store().currentScreen).toBe('practice');
