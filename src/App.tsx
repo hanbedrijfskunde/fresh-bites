@@ -25,7 +25,12 @@ function App() {
   }, [startTarget, startPractice]);
 
   // Every screen starts at the top, not at the scroll position of the previous one.
+  // Exception: on arrival through ?start=werkdag the welcome screen has just focused the
+  // name field and the browser scrolled it into view; scrolling to the top would undo that.
+  const keepFocusScroll = useRef(startTarget === 'werkdag');
   useEffect(() => {
+    if (currentScreen !== 'welcome') keepFocusScroll.current = false;
+    if (keepFocusScroll.current) return;
     window.scrollTo(0, 0);
   }, [currentScreen]);
 

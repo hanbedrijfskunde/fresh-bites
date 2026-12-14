@@ -283,3 +283,25 @@ for (const breedte of [360, 390]) {
     });
   });
 }
+
+for (const breedte of [360, 390]) {
+  test.describe(`startlink op ${breedte} px`, () => {
+    test.use({ viewport: { width: breedte, height: 844 } });
+
+    test('?start=werkdag zet Voornaam in beeld met focus', async ({ page }) => {
+      await page.goto('/fresh-bites/?start=werkdag');
+      const veld = page.getByLabel('Voornaam');
+      await expect(veld).toBeFocused();
+      await expect(page).not.toHaveURL(/start=/);
+      const box = await veld.boundingBox();
+      expect(box, 'veld heeft een positie').not.toBeNull();
+      expect(box!.y + box!.height, 'onderkant van het veld in beeld').toBeLessThanOrEqual(844);
+    });
+
+    test('zonder startlink heeft Voornaam geen focus', async ({ page }) => {
+      await page.goto('/fresh-bites/');
+      await expect(page.getByLabel('Voornaam')).toBeVisible();
+      await expect(page.getByLabel('Voornaam')).not.toBeFocused();
+    });
+  });
+}
