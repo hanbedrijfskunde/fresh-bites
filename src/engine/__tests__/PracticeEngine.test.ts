@@ -6,6 +6,7 @@ import {
   explainMark,
   checkMarks,
   feedbackStage,
+  describeMarks,
   type MarkCheck,
 } from '@/engine/PracticeEngine';
 
@@ -62,5 +63,11 @@ describe('PracticeEngine', () => {
     expect(explainMark('te_verrekenen_btw', 'debet')).toBe('De btw-schuld wordt kleiner (btw op inkoop).');
     expect(explainMark('eigen_vermogen', 'debet')).toBe('Eigen vermogen neemt af.');
     expect(explainMark('resultaat', 'credit')).toBe('Een opbrengst maakt het resultaat hoger.');
+  });
+
+  it('describeMarks lists debets first, then credits', () => {
+    expect(describeMarks({ kas: 'credit', voorraad: 'debet', te_verrekenen_btw: 'debet' })).toBe(
+      'Voorraad debet, Te verrekenen BTW debet, Kas credit'
+    );
   });
 });

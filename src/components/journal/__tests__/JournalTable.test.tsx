@@ -5,9 +5,11 @@ import { JournalTable } from '../JournalTable';
 import { useSimulationStore } from '@/store/useSimulationStore';
 import { formatAmountForInput } from '@/utils/formatters';
 import { WRONG, resetStore, tx } from '@/test/store';
-import type { JournalEntry } from '@/types';
+import { describeMarks } from '@/engine/PracticeEngine';
+import { expectedMarks } from '@/engine/LedgerEngine';
+import type { FeedbackModalData, JournalEntry } from '@/types';
 
-const modal = () => useSimulationStore.getState().activeModal;
+const modal = () => useSimulationStore.getState().activeModal as { content: FeedbackModalData };
 
 async function fillEntries(entries: JournalEntry[]) {
   const user = userEvent.setup();
@@ -39,12 +41,14 @@ describe('JournalTable', () => {
       type: 'feedback',
       content: { isCorrect: true, currentAttempt: 1, starsEarned: 1 },
     });
+    expect(modal().content.balanceLine).toBe(describeMarks(expectedMarks(tx(0).correctAnswer)));
   });
 
   it('shows attempt 1 after the first wrong answer and the solution after the third', async () => {
     await fillEntries(WRONG);
     await submit();
     expect(modal().content).toMatchObject({ currentAttempt: 1, showSolution: false });
+    expect(modal().content.balanceLine).toBeUndefined();
     act(() => useSimulationStore.getState().closeModal());
     await submit();
     act(() => useSimulationStore.getState().closeModal());
@@ -54,6 +58,7 @@ describe('JournalTable', () => {
       showSolution: true,
       solution: tx(0).correctAnswer,
     });
+    expect(modal().content.balanceLine).toBe(describeMarks(expectedMarks(tx(0).correctAnswer)));
   });
 
   it('ignores Boeken while a dialog is open', async () => {

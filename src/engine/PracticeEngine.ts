@@ -60,6 +60,15 @@ export function explainMark(id: BalancePostId, mark: Mark): string {
   return EXPLANATIONS[id][mark];
 }
 
+/** Names the marked posts, debets first and then credits, each in board order, e.g. 'Voorraad debet, Kas credit'. */
+export function describeMarks(marks: BalanceMarks): string {
+  return (['debet', 'credit'] as const)
+    .flatMap((mark) =>
+      BALANCE_POSTS.filter((post) => marks[post.id] === mark).map((post) => `${post.name} ${mark}`)
+    )
+    .join(', ');
+}
+
 export interface MarkCheck {
   isCorrect: boolean;
   wrong: BalancePostId[]; // marked with another side than expected, or marked where "niks" was expected

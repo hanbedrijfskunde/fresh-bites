@@ -4,6 +4,8 @@ import { BalanceIndicator } from './BalanceIndicator';
 import { ActionBar } from './ActionBar';
 import { useSimulationStore } from '@/store/useSimulationStore';
 import { getAccountById } from '@/data/accounts';
+import { describeMarks } from '@/engine/PracticeEngine';
+import { expectedMarks } from '@/engine/LedgerEngine';
 import { parseAmount } from '@/utils/formatters';
 import type { JournalRowState, JournalEntry } from '@/types';
 import { MIN_JOURNAL_ROWS, MAX_JOURNAL_ROWS, MAX_ATTEMPTS } from '@/utils/constants';
@@ -90,6 +92,10 @@ export const JournalTable: React.FC<JournalTableProps> = ({ transactionId }) => 
         showSolution,
         solution: showSolution ? transaction.correctAnswer : undefined,
         validationResult: result,
+        balanceLine:
+          isCorrect || showSolution
+            ? describeMarks(expectedMarks(transaction.correctAnswer))
+            : undefined,
       },
     });
   };
