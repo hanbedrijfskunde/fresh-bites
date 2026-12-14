@@ -2,10 +2,12 @@
 
 ## FreshBites: Een Dag als Boekhouder
 
-**Versie:** 1.0
-**Datum:** 18 december 2024
+**Versie:** 1.1
+**Datum:** 13 december 2026 (versie 1.0: 18 december 2024)
 **Status:** Draft
 **Auteur:** Technical Team
+
+> **Nieuw in documentversie 1.1:** het technisch ontwerp voor de oefenfase en de dagafsluiting (PRD documentversie 1.1, §5.5–5.7), te bouwen als productrelease v1.2. Zie §1.1, §3.3–3.4, §4.5–4.7, §5.2, §6.3, §7.1, §8.4, §11.4, §15.2 en §16.
 
 ---
 
@@ -27,6 +29,13 @@ Dit document beschrijft de technische architectuur en implementatie van FreshBit
 - Multi-user / docent dashboard
 - LMS integratie
 - Authenticatie
+
+**v1.2 (oefenfase en dagafsluiting):**
+- A balance-sheet model: nine balance posts, an opening balance, and the account `eigen_vermogen`
+- `LedgerEngine`: pure functions that turn journal entries into post mutations, closing balances, an income statement and ledger cards
+- A fixed practice set of seven items and a `PracticeEngine` that checks the student's marks
+- Four new screens: practice intro, practice, practice done, day closing
+- Still client-side only: no backend, nothing leaves the device
 
 ---
 
@@ -514,6 +523,189 @@ export const TRANSACTION_POOLS: TransactionPool[] = [
   // Additional pools defined similarly...
 ];
 ```
+
+### 3.3 Balance Sheet & Practice Models (v1.2)
+
+**Design rules**
+
+- **The correct journal entry is the single source.** Expected marks, balance mutations, the income statement and ledger cards are all derived from `JournalEntry[]`. Nothing is written twice by hand, the same way the solution, hints and attachment share one `VatBreakdown`.
+- **Whole cents.** All balance amounts are integers in cents, through `toCents` from `src/utils/vat.ts`.
+- **Derived, not stored.** Balances and the day closing are computed from data the store already holds. Only practice progress is new persisted state.
+- **"Resultaat vandaag" is a post, not an account.** Every revenue and cost account rolls up into it. `eigen_vermogen` is a real account, but it does not appear in the werkdag dropdown.
+
+**File: `/src/types/index.ts` (additions)**
+
+```typescript
+// 'eigen_vermogen' is new. getAccountsByType() only returns the four existing groups,
+// so the werkdag dropdown leaves Eigen vermogen out without a separate flag.
+export type AccountType = 'activa' | 'passiva' | 'eigen_vermogen' | 'kosten' | 'opbrengsten';
+
+export type BalanceSide = 'activa' | 'passiva';
+
+export type BalancePostId =
+  | 'inventaris' | 'voorraad' | 'debiteuren' | 'bank' | 'kas'
+  | 'eigen_vermogen' | 'resultaat' | 'crediteuren' | 'te_verrekenen_btw';
+
+export interface BalancePost {
+  id: BalancePostId;
+  name: string;        // e.g. 'Resultaat vandaag'
+  side: BalanceSide;
+  order: number;       // display order within its side
+}
+
+/** A post the student pointed at. A post that is absent from BalanceMarks stands on "niks". */
+export type Mark = 'debet' | 'credit';
+export type BalanceMarks = Partial<Record<BalancePostId, Mark>>;
+
+/** Saldi in whole cents, each on its post's own side (activa: debit saldo, passiva: credit saldo). */
+export type BalanceSaldi = Record<BalancePostId, number>;
+
+export interface IncomeStatementLine {
+  accountId: string;
+  name: string;
+  kind: 'opbrengst' | 'kosten';
+  amountCents: number;  // positive; `kind` gives the sign
+}
+
+export interface IncomeStatement {
+  lines: IncomeStatementLine[];  // revenue first, then costs, in ACCOUNTS order; zero lines dropped
+  resultCents: number;           // Σ revenue − Σ costs; negative = verlies
+}
+
+export interface LedgerCardLine {
+  label: string;        // '10:45 · Vaste lasten'; on 'resultaat' the account: '10:45 · Huurkosten'; practice: 'O3 · Huur standplaats'
+  side: Mark;
+  amountCents: number;
+}
+
+export interface LedgerCard {
+  postId: BalancePostId;
+  openingCents: number;
+  lines: LedgerCardLine[];
+  closingCents: number;
+}
+
+export type MutationType =
+  | 'activaruil' | 'balansverlenging' | 'balansverkorting' | 'via_resultaat' | 'eigen_vermogen';
+
+export type PracticeDocument = 'supplierInvoice' | 'cashSaleReceipt' | 'cateringInvoice';
+
+/** Authoring shape in src/data/practice-set.ts. Fixed amounts: no ranges, no amount mismatch. */
+export interface PracticeItemTemplate {
+  id: string;                     // 'o3_huur'
+  label: string;                  // 'Huur standplaats' (summary, ledger card)
+  sender: Character;
+  message: string;                // final text; every € amount in it appears on the attachment
+  amount: number;
+  vat?: { rate: VatRate; basis: VatBasis };
+  attachment?: { document: PracticeDocument; filename: string };
+  correctAnswerTemplate: JournalEntryTemplate[];  // same formula language as the werkdag
+  mutationType: MutationType;     // shown to students or not: PRD open question 11
+  keyPoint: string;               // "Kern": the one insight of this item, shown in the feedback (PRD §6.3)
+  hints: [string, string];        // levels 1 and 2; level 3 is the solution
+}
+
+/** Resolved at runtime by resolvePracticeItem(). Never persisted. */
+export interface PracticeItem extends PracticeItemTemplate {
+  vatBreakdown?: VatBreakdown;
+  journal: JournalEntry[];
+  expectedMarks: BalanceMarks;
+  attachmentHtml?: string;
+}
+
+export interface PracticeItemProgress {
+  attempts: number;
+  hintsShown: 0 | 1 | 2;
+  status: 'open' | 'solved' | 'solution_shown';
+}
+
+export interface PracticeProgress {
+  introSeen: boolean;
+  currentIndex: number;           // 0 … PRACTICE_ITEMS.length; equal to length = done
+  items: Record<string, PracticeItemProgress>;
+  completedAt?: string;           // ISO timestamp
+}
+
+export interface DayClosing {
+  opening: BalanceSaldi;
+  closing: BalanceSaldi;
+  mutatedPosts: BalancePostId[];  // touched today, even if the net change is zero
+  incomeStatement: IncomeStatement;
+}
+
+export type ScreenType =
+  | 'welcome'
+  | 'practice_intro' | 'practice' | 'practice_done'   // v1.2
+  | 'simulation'
+  | 'closing'                                          // v1.2
+  | 'end' | 'review';
+```
+
+### 3.4 Balance & Practice Content (v1.2)
+
+**File: `/src/data/accounts.ts` (addition)**
+
+```typescript
+{ id: 'eigen_vermogen', name: 'Eigen vermogen', type: 'eigen_vermogen', category: 'credit' },
+```
+
+**File: `/src/data/balance-sheet.ts` (new)**
+
+```typescript
+export const BALANCE_POSTS: BalancePost[] = [
+  { id: 'inventaris',        name: 'Inventaris',        side: 'activa',  order: 1 },
+  { id: 'voorraad',          name: 'Voorraad',          side: 'activa',  order: 2 },
+  { id: 'debiteuren',        name: 'Debiteuren',        side: 'activa',  order: 3 },
+  { id: 'bank',              name: 'Bank',              side: 'activa',  order: 4 },
+  { id: 'kas',               name: 'Kas',               side: 'activa',  order: 5 },
+  { id: 'eigen_vermogen',    name: 'Eigen vermogen',    side: 'passiva', order: 1 },
+  { id: 'resultaat',         name: 'Resultaat vandaag', side: 'passiva', order: 2 },
+  { id: 'crediteuren',       name: 'Crediteuren',       side: 'passiva', order: 3 },
+  { id: 'te_verrekenen_btw', name: 'Te verrekenen BTW', side: 'passiva', order: 4 },
+];
+
+/** Revenue and cost accounts land on 'resultaat'; every other account shares its id with its post. */
+export function postForAccount(account: Account): BalancePostId {
+  if (account.type === 'opbrengsten' || account.type === 'kosten') return 'resultaat';
+  return account.id as BalancePostId; // a unit test asserts this cast holds for every account
+}
+
+/** PRD §5.7, in cents. Both sides total 2_500_000 (€ 25.000,00). */
+export const OPENING_BALANCE: BalanceSaldi = {
+  inventaris: 1_800_000, voorraad: 60_000, debiteuren: 80_000, bank: 410_000, kas: 150_000,
+  eigen_vermogen: 2_320_000, resultaat: 0, crediteuren: 120_000, te_verrekenen_btw: 60_000,
+};
+```
+
+**File: `/src/data/practice-set.ts` (new)**
+
+`PRACTICE_ITEMS: PracticeItemTemplate[]` holds the seven items of PRD §6.3, in order. One item as an example:
+
+```typescript
+{
+  id: 'o4_inkoop_op_rekening',
+  label: 'Inkoop groenten op rekening',
+  sender: CHARACTERS.chef_mo,
+  message:
+    'De groothandel heeft de groenten gebracht! 🥬 Op de factuur staat € 400 plus € 36 btw, samen € 436. We betalen over 30 dagen.',
+  amount: 400,
+  vat: { rate: 9, basis: 'excl' },
+  attachment: { document: 'supplierInvoice', filename: 'Factuur Groothandel.html' },
+  correctAnswerTemplate: [
+    { account: getAccount('voorraad'),          debitFormula: 'excl', creditFormula: null },
+    { account: getAccount('te_verrekenen_btw'), debitFormula: 'btw',  creditFormula: null },
+    { account: getAccount('crediteuren'),       debitFormula: null,   creditFormula: 'incl' },
+  ],
+  mutationType: 'balansverlenging',
+  keyPoint: 'Op rekening kopen maakt je bezit én je schuld groter. De btw op inkoop mag je verrekenen met de btw die je afdraagt.',
+  hints: [
+    'FreshBites krijgt groenten en krijgt een schuld. Kijk ook naar de btw op de factuur.',
+    'Drie posten: Voorraad, Te verrekenen BTW en Crediteuren.',
+  ],
+},
+```
+
+Items without VAT (O1, O2, O3, O7) use the formula `amount`. The amounts of O5 (€ 272,50 incl. 9%) and the others are chosen so that the existing document builders produce exact lines; for example, `buildCashSaleReceipt` needs a multiple of € 2,50.
 
 ---
 
@@ -1094,6 +1286,131 @@ export class TimerManager {
 }
 ```
 
+### 4.5 Shared Journal Formulas & Documents (v1.2)
+
+The practice set uses the same formula language and the same document builders as the werkdag. Two private pieces of `SimulationGenerator` move into pure modules so that both can use them. The behaviour stays exactly the same; the existing generator tests must pass unchanged.
+
+| New module | Takes over | Used by |
+|------------|------------|---------|
+| `src/engine/journalFormulas.ts` | `evaluateFormula`, `generateCorrectAnswer` | `SimulationGenerator`, `resolvePracticeItem` |
+| `src/utils/attachments.ts` | the switch that picks `generate…()` per template | `SimulationGenerator`, `resolvePracticeItem` |
+
+```typescript
+// src/engine/journalFormulas.ts
+export interface FormulaValues {
+  amount: number; partial?: number; excl?: number; btw?: number; incl?: number; rest?: number;
+}
+export function evaluateFormula(formula: FormulaString, values: FormulaValues): number;
+export function resolveJournal(templates: JournalEntryTemplate[], values: FormulaValues): JournalEntry[];
+```
+
+Every `generate…()` in `receiptGenerator.ts` builds its receipt or invoice number with `Math.random()`, including the three the practice uses (`generateSupplierInvoice`, `renderReceipt` for the cash sale, `generateCateringInvoice`). That breaks the rule "never `Math.random()`" and makes a practice attachment differ on every render. While extracting, pass the number in, and derive it from the seed (werkdag) or the item id (practice).
+
+### 4.6 Ledger Engine (v1.2)
+
+**File: `/src/engine/LedgerEngine.ts`**
+
+Pure functions, no React, amounts in whole cents. It serves both the practice (expected marks, the balance after each item) and the day closing.
+
+```typescript
+import { toCents } from '@/utils/vat';
+import { BALANCE_POSTS, postForAccount } from '@/data/balance-sheet';
+
+const sideOf = (id: BalancePostId): BalanceSide => BALANCE_POSTS.find((p) => p.id === id)!.side;
+
+/** Signed net mutation per post: + = debet, − = credit. Posts that net to zero are left out. */
+export function postMutations(entries: JournalEntry[]): Partial<Record<BalancePostId, number>> {
+  const net: Partial<Record<BalancePostId, number>> = {};
+  for (const e of entries) {
+    const post = postForAccount(e.account);
+    net[post] = (net[post] ?? 0) + toCents(e.debit ?? 0) - toCents(e.credit ?? 0);
+  }
+  for (const id of Object.keys(net) as BalancePostId[]) {
+    if (net[id] === 0) delete net[id];
+  }
+  return net;
+}
+
+/** The marks a student must set: the side of each post's net mutation. */
+export function expectedMarks(entries: JournalEntry[]): BalanceMarks {
+  const marks: BalanceMarks = {};
+  for (const [id, cents] of Object.entries(postMutations(entries)) as [BalancePostId, number][]) {
+    marks[id] = cents > 0 ? 'debet' : 'credit';
+  }
+  return marks;
+}
+
+/** New saldi after one journal entry. Activa grow with debet, passiva with credit. */
+export function applyEntries(saldi: BalanceSaldi, entries: JournalEntry[]): BalanceSaldi {
+  const next = { ...saldi };
+  for (const [id, cents] of Object.entries(postMutations(entries)) as [BalancePostId, number][]) {
+    next[id] += sideOf(id) === 'activa' ? cents : -cents;
+  }
+  return next;
+}
+
+export function totals(saldi: BalanceSaldi): { activa: number; passiva: number };
+
+/** Revenue = credit − debet, costs = debet − credit, per account, over all given entries. */
+export function incomeStatement(transactions: JournalEntry[][]): IncomeStatement;
+
+/**
+ * Every journal line that lands on `postId`. Label = time slot (werkdag) or item number (practice),
+ * then the pool label or item label; on 'resultaat' the account name instead (PRD §5.6.2).
+ * The pool label comes from TRANSACTION_POOLS via templateId → poolId.
+ */
+export function ledgerCard(
+  postId: BalancePostId,
+  opening: BalanceSaldi,
+  transactions: { label: string; entries: JournalEntry[] }[]
+): LedgerCard;
+
+/** Uses each transaction's correctAnswer, never the student's input (PRD §5.6.1). */
+export function dayClosing(opening: BalanceSaldi, transactions: GeneratedTransaction[]): DayClosing;
+```
+
+**Invariants (each one has a unit test):**
+
+1. For a balanced entry, `totals(applyEntries(s, e))` keeps `activa === passiva`.
+2. After a day that starts with `resultaat = 0`, `closing.resultaat === incomeStatement.resultCents`.
+3. Each expected mark set has at least one `debet` and one `credit`.
+4. `applyEntries` never throws on a negative saldo. Keeping saldi positive is a data rule (§8.4), not a runtime check.
+
+### 4.7 Practice Engine (v1.2)
+
+**File: `/src/engine/PracticeEngine.ts`**
+
+```typescript
+/** niks → debet → credit → niks */
+export function nextMark(current: Mark | undefined): Mark | undefined;
+
+/** Returns a new object; never mutates `marks`. */
+export function toggleMark(marks: BalanceMarks, id: BalancePostId): BalanceMarks;
+
+/** At least one debet and one credit (PRD US-22). */
+export function canCheck(marks: BalanceMarks): boolean;
+
+/** The fixed sentence per post and mark from PRD §5.5.5, e.g. ('bank', 'credit') → 'Bezit neemt af.' */
+export function explainMark(id: BalancePostId, mark: Mark): string;
+
+export interface MarkCheck {
+  isCorrect: boolean;
+  wrong: BalancePostId[];   // marked with another side than expected, or marked where "niks" was expected
+  missingCount: number;     // expected posts left on "niks"; ids stay hidden until the solution
+}
+export function checkMarks(student: BalanceMarks, expected: BalanceMarks): MarkCheck;
+
+export type PracticeFeedbackStage = 'correct' | 'hint1' | 'per_post' | 'solution';
+/** correct → 'correct'; otherwise attempt 1 → 'hint1', 2 → 'per_post', ≥ 3 → 'solution'. */
+export function feedbackStage(check: MarkCheck, attempt: number): PracticeFeedbackStage;
+
+/** VAT via calculateVat, journal via resolveJournal, marks via expectedMarks, HTML via attachments.ts. */
+export function resolvePracticeItem(template: PracticeItemTemplate, date: Date): PracticeItem;
+
+/** Opening balance plus the journal of every item that is solved or shows its solution, in set order. */
+export function practiceBalance(items: PracticeItem[], progress: PracticeProgress): BalanceSaldi;
+```
+
 ---
 
 ## 5. State Management
@@ -1343,6 +1660,35 @@ export const useSimulationStore = create<SimulationStore>()(
 );
 ```
 
+### 5.2 Store Additions for Practice & Day Closing (v1.2)
+
+```typescript
+interface SimulationStore {
+  // …existing state and actions…
+
+  practiceProgress: PracticeProgress | null;  // persisted
+  practiceMarks: BalanceMarks;                // ephemeral: marks on the current item
+  practiceFeedback: { stage: PracticeFeedbackStage; check: MarkCheck } | null; // ephemeral
+
+  startPractice: () => void;        // creates progress if null; goes to 'practice_intro' or 'practice'
+  skipPracticeIntro: () => void;    // introSeen = true; goes to 'practice'
+  togglePracticeMark: (id: BalancePostId) => void; // ignored once stage is 'correct' or 'solution'
+  checkPracticeItem: () => void;    // attempts + 1; sets feedback; status 'solved' or 'solution_shown'
+  showPracticeHint: () => void;     // hintsShown = min(2, hintsShown + 1)
+  nextPracticeItem: () => void;     // clears marks and feedback; currentIndex + 1; after the last → 'practice_done'
+  resetPractice: () => void;        // fresh progress; introSeen stays true
+  finishWorkday: () => void;        // goes to 'closing'; replaces goToScreen('end') in FeedbackModal
+}
+```
+
+- **Immutable updates**, as in §5.1 and CLAUDE.md: spread every level of `practiceProgress.items[id]`.
+- **Resolved practice items are not stored.** A module-level memo `getPracticeItems()` resolves `PRACTICE_ITEMS` once per page load.
+- **Derived data lives in hooks:** `usePracticeBalance()` (from `practiceBalance`) and `useDayClosing()` (from `dayClosing(OPENING_BALANCE, simulation.transactions)`), both with `useMemo`. The day closing adds no persisted state, so it cannot drift from the transactions.
+- **Marks are not persisted.** After a reload, the student is back at the same item with empty marks; attempts and hints are kept.
+- **Resuming goes through the welcome screen.** The current screen stays ephemeral (§7.1). The welcome screen derives what to offer from persisted data: "Verder met oefenen · opgave n van 7" when `practiceProgress` exists without `completedAt`; "Verder met je werkdag" when `userProgress.status` is `in_progress`; "Bekijk je dagafsluiting" when it is `completed` (PRD US-25, US-30).
+- **Fix before the day closing (existing bug).** `submitAnswer` only completes a transaction when the answer is valid, and the UI never calls `completeTransaction`. After the third wrong attempt the student stays on the same transaction ("Poging 4 van 3"), and after the last one `userProgress.status` never becomes `completed`. Fix: on the third wrong attempt, complete the transaction with 0 stars, keep the solution visible in the feedback, and unlock the next transaction or end the day (PRD TC-03, TC-31). Make `submitAnswer` immutable while you are in it; it now mutates `progress` in place, against CLAUDE.md.
+- **Start link (Could, PRD US-28).** On mount, `App.tsx` reads `?start=`. `oefenen` calls `startPractice()`; the practice needs no name. `werkdag` opens the welcome screen with the name field focused. Remove the parameter with `history.replaceState`, so a reload does not restart.
+
 ---
 
 ## 6. Component Implementation
@@ -1582,6 +1928,40 @@ export const Timer: React.FC<{ transactionId: string; timeLimit: number }> = ({
 };
 ```
 
+### 6.3 Components for Practice & Day Closing (v1.2)
+
+```
+src/components/
+├── screens/
+│   ├── PracticeIntroScreen.tsx   # three cards (PRD §5.5.2), "Overslaan"
+│   ├── PracticeScreen.tsx        # message + BalanceBoard + PracticeActionBar + PracticeFeedback
+│   ├── PracticeDoneScreen.tsx    # summary, balance begin/end, "Start werkdag", "Opnieuw oefenen"
+│   └── DayClosingScreen.tsx      # IncomeStatementTable + BalanceBoard (begin/end) + link line + footnote
+├── balance/
+│   ├── BalanceBoard.tsx          # props: saldi, previous?, marks?, onToggle?, check?, mutated?, onOpenPost?
+│   ├── BalancePostRow.tsx        # practice: tri-state button; closing: static row or button that opens the ledger card
+│   ├── BalanceTotals.tsx         # totals + "Activa = passiva ✓"
+│   ├── IncomeStatementTable.tsx
+│   ├── LedgerCardModal.tsx       # Should (PRD US-27)
+│   └── RulesCard.tsx             # the rules table; intro card 3 and the "Regels" modal
+├── practice/
+│   ├── PracticeActionBar.tsx     # counter "1 debet · 1 credit", Hint, Controleer (disabled until canCheck)
+│   └── PracticeFeedback.tsx      # per-post sentence (explainMark), keyPoint, old → new, read-only journal entry, "Volgende"
+└── messages/
+    └── MessageBubble.tsx         # new: presentational bubble (sender, text, attachment button)
+```
+
+**Notes for the builder**
+
+- **`Message` is typed on `GeneratedTransaction`.** Extract a presentational `MessageBubble`, and let `Message` and `PracticeScreen` both use it. Reuse `AttachmentModal` and `Modal` as they are.
+- **Layout.** `BalanceBoard` sits on `.bamboo-frame-thin`, like the journal. Activa and passiva are stacked below 640 px and side by side from `sm:` (`sm:grid-cols-2`). Money uses `tabular-nums` and `formatCurrency`. On 360 and 390 px nothing scrolls sideways, including begin and end columns in the day closing.
+- **Marks.** A row shows its mark as a word ("DEBET", "CREDIT") plus a palette colour; colour is never the only signal. Tap targets are at least 44 px high.
+- **After a correct check** (or the solution), `BalanceBoard` gets `previous` and shows old → new with the difference per changed post. A short highlight animation is fine; respect `prefers-reduced-motion`.
+- **Welcome screen.** The name form keeps "Start werkdag" as its submit. "Oefenen" is a separate button outside the form, because the practice needs no name. While `practiceProgress?.completedAt` is empty, "Oefenen" is the primary button. Resume buttons (§5.2) come above both. Starting a new werkdag with a saved one present replaces it; no browser `confirm()`.
+- **FeedbackModal** calls `finishWorkday()` instead of `goToScreen('end')`. `DayClosingScreen` ends with "Naar je resultaten" → `'end'`.
+- **Day closing in blocks.** Build `DayClosingScreen` from separate blocks (income statement, balance, link line, footnote, ledger cards), each rendering from `DayClosing` alone. v1.2 has no prediction step; a later one can go in front of the blocks without changing them (PRD §14, Q10).
+- **The design language stays** as described in CLAUDE.md: palette, Rubik for figures, Leckerli One only for big titles.
+
 ---
 
 ## 7. Persistence Strategy
@@ -1592,12 +1972,15 @@ export const Timer: React.FC<{ transactionId: string; timeLimit: number }> = ({
 // Key: 'freshbites-simulation'
 interface PersistedState {
   state: {
-    simulation: Simulation;
-    userProgress: UserProgress;
+    simulation: Simulation | null;
+    userProgress: UserProgress | null;
+    practiceProgress: PracticeProgress | null; // v1.2
   };
-  version: number; // For migration support
+  version: number; // 1 since v1.2 (before: the zustand default, 0)
 }
 ```
+
+From v1.2 the persist config gets `version: 1` and a `migrate` that adds `practiceProgress: null` to state from version 0. A saved werkdag survives the update and can be resumed from the welcome screen (§5.2).
 
 ### 7.2 Auto-save Strategy
 
@@ -1780,6 +2163,34 @@ test('timer expiration auto-submits', async ({ page }) => {
   await expect(page.locator('[data-testid="feedback-modal"]')).toBeVisible();
 });
 ```
+
+### 8.4 Tests for Practice & Day Closing (v1.2)
+
+**Unit (Vitest)**
+
+| File | What it proves |
+|------|----------------|
+| `src/engine/__tests__/LedgerEngine.test.ts` | Revenue and cost accounts land on `resultaat`; net-zero posts are left out; `applyEntries` keeps activa = passiva for the correct answer of every werkdag template; `closing.resultaat` equals `incomeStatement.resultCents`; a loss gives a negative result |
+| `src/engine/__tests__/PracticeEngine.test.ts` | The `nextMark` cycle; `canCheck`; `checkMarks` for a correct answer, a wrong side, an extra post and a missing post; `feedbackStage` per attempt |
+| `src/data/__tests__/balance-sheet.test.ts` | Every account maps to an existing post; the opening balance totals € 25.000,00 on both sides; **no post except `resultaat` drops below zero on any day** (see below) |
+| `src/data/__tests__/practice-set.test.ts` | Per item: the journal is balanced; every € amount in the message equals `amount`, `excl`, `btw` or `incl` of the attachment; the expected marks match the table in PRD §6.3; two hints and a key point; the document builder does not throw. Over the whole set: the balance after O7 matches PRD §6.3 (€ 27.587,50 on both sides) |
+| `src/engine/__tests__/SimulationGenerator.test.ts` | Unchanged and still green after the extraction of §4.5 |
+| `src/components/journal/__tests__/AccountDropdown.test.tsx` | Eigen vermogen is not in the list |
+
+**"No negative saldo" without hard-coded numbers.** Derive the worst case per post from `TRANSACTION_POOLS`: per pool, take the largest outflow any template can cause on that post (using `amountRange.max`, `partialPaymentRange` at its extremes and the VAT rules), and add up the pools. Assert that the opening saldo covers it. If someone widens a range later, this test fails before a student sees a negative Kas.
+
+**E2E (Playwright)**
+
+Branch from `origin/main`: the `mobiel` project for 360 and 390 px (PR #4) is there, not on `fix/tijdslot-en-label`.
+
+- **Practice, happy path:** Oefenen → skip the intro → O1: tap Bank once (debet) and Kas twice (credit) → Controleer → feedback shows Bank 4.100,00 → 4.600,00 → Volgende.
+- **Practice, three wrong attempts:** the solution appears, and "Volgende" works.
+- **Resume practice:** reload in the middle of item 3 → the welcome screen shows "Verder met oefenen · opgave 3 van 7" → that button opens item 3.
+- **Resume werkdag:** reload during transaction 3 → "Verder met je werkdag" → transaction 3, same seed and amounts.
+- **Werkdag, third wrong attempt on the last transaction:** the solution appears, 0 stars, then the day closing (PRD TC-31).
+- **Day closing:** finish a werkdag with a fixed seed → the day closing shows the result in both places, and activa = passiva → "Naar je resultaten" opens the end screen.
+- **Mobile project** (360 and 390 px, see the plan of 11 December 2026): `BalanceBoard` and the day closing have no horizontal scroll; rows are at least 44 px high.
+- **Keyboard:** Tab reaches every post; Enter and Space cycle the mark; the live region announces the new mark.
 
 ---
 
@@ -2009,6 +2420,17 @@ const FeedbackModal: React.FC = ({ onClose }) => {
   );
 };
 ```
+
+### 11.4 Tri-state Balance Posts (v1.2)
+
+A post with three states (niks, debet, credit) is not a checkbox or a switch. `aria-pressed="mixed"` means "partly on" and would mislead a screen reader. So:
+
+- **Each post is a `<button type="button">`.** Its accessible name holds the name, the amount and the mark: "Bank, € 4.120,00, credit". Enter and Space work natively.
+- **One `aria-live="polite"` region** per board announces each change: "Bank: credit".
+- **Tab order:** activa top to bottom, then passiva, then Hint and Controleer.
+- **"Controleer" while disabled** gets `aria-describedby` pointing at the line "Elke transactie heeft een debet- én een creditkant."
+- **After a check**, focus moves to the feedback heading. Posts marked wrong get "klopt niet" in their accessible name, not only a red border.
+- **In the day closing**, a post that opens a ledger card is a button ("Bank, begin € 4.100,00, eind € 4.331,50, bekijk mutaties"). Otherwise the rows are plain table rows (`<table>` with `<th scope="row">`).
 
 ---
 
@@ -2248,6 +2670,17 @@ function validateTransactionTemplate(template: TransactionTemplate): ValidationI
 }
 ```
 
+**Practice set and opening balance (v1.2).** Enforced by the tests of §8.4, not at runtime:
+
+| Rule | Why |
+|------|-----|
+| Every € amount in a practice message appears on its attachment | PRD §5.5.1: text and attachment always agree in the practice |
+| No `allowAmountMismatch` in the practice set | Same reason; the type does not even have the field |
+| Expected marks contain at least one `debet` and one `credit` | Otherwise "Controleer" could never be enabled |
+| Each item has exactly two hints and a non-empty key point | Level 3 is the solution itself |
+| The opening balance covers the worst case of every post | PRD §5.7: no negative saldo except Resultaat vandaag |
+| The balance after the whole practice set matches PRD §6.3 | The PRD table stays true when someone edits an item |
+
 ### 15.3 Browser Compatibility
 
 | Browser | Minimum Version | Notes |
@@ -2287,9 +2720,19 @@ function validateTransactionTemplate(template: TransactionTemplate): ValidationI
 | **Seed** | Deterministic random seed for reproducibility |
 | **Pool** | Set of transaction templates for a time slot |
 | **Template** | Reusable transaction pattern with placeholders |
+| **Balanspost** | A line on FreshBites' balance sheet; one or more accounts land on it |
+| **Beginbalans** | Opening balance: the saldi at the start of the practice and of the werkdag |
+| **Eigen vermogen** | Owner's equity; a balance account, not in the werkdag dropdown |
+| **Resultaat vandaag** | The balance post where all revenue and cost accounts land; not an account itself |
+| **Hulprekening eigen vermogen** | A revenue or cost account: it changes equity through the result |
+| **Resultatenrekening** | Income statement: revenue minus costs over a period |
+| **Stand** | The mark on a balance post in the practice: niks, debet or credit |
+| **Oefenfase** | Practice phase before the werkdag: point at the balance posts that change |
+| **Dagafsluiting** | Day closing after the werkdag: income statement and closing balance |
+| **Grootboekkaart** | Ledger card: opening saldo, today's mutations and closing saldo of one post |
 
 ---
 
-**Document Version:** 1.0
-**Last Updated:** 18 december 2024
+**Document Version:** 1.1
+**Last Updated:** 13 december 2026
 **Next Review:** After MVP pilot feedback
